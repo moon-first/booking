@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>부킹</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; }
+  #msg { font: 15px/1.6 sans-serif; padding: 24px; color: #333; }
+</style>
+</head>
+<body>
+<script>
+  // ▼ 여기에 웹앱 주소(…/exec 까지)를 넣으세요. 수정 열쇠(k=)는 넣지 마세요.
+  var WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwJAnU9QCJdI4UtEF8VFBK_1lgLrCmf-YLcCqEAjpgzPPusC1Tc8mHClovtR_23nuVi/exec';
+
+  (function () {
+    if (WEBAPP_URL.indexOf('여기에_배포_ID') >= 0) {
+      document.body.innerHTML = '<div id="msg">index.html 의 WEBAPP_URL 에 웹앱 주소를 넣어 주세요.</div>';
+      return;
+    }
+    // 이 페이지 주소의 ?k=… 를 그대로 웹앱에 넘김 (없으면 보기 전용)
+    var k = (new URLSearchParams(location.search).get('k') || '').replace(/[^A-Za-z0-9]/g, '');
+    var f = document.createElement('iframe');
+    f.src = WEBAPP_URL + (k ? '?k=' + k : '');
+    f.setAttribute('allow', 'clipboard-read; clipboard-write');
+    document.body.appendChild(f);
+  })();
+</script>
+</body>
+</html>
