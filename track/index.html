@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Container tracking · First &amp; CGK Shoring</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f4f7fb; font: 16px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; color: #0f1f3a; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+  p { position: fixed; inset: 40% 16px auto; margin: 0; text-align: center; }
+  span { color: #64748b; }
+</style>
+</head>
+<body>
+<p id="m">Loading… <span>/ Chargement…</span></p>
+<script>
+  // 주소 뒤 ?t=바이어키 를 웹앱 추적 페이지로 넘긴다 (영문·숫자만)
+  var t = (new URLSearchParams(location.search).get('t') || '').replace(/[^A-Za-z0-9]/g, '');
+  if (!t) {
+    document.getElementById('m').innerHTML = 'Please open the link you received from First Shoring.<br><span>Merci d\'ouvrir le lien reçu de First Shoring.</span>';
+  } else {
+    var f = document.createElement('iframe');
+    f.title = 'Container tracking';
+    f.src = 'https://script.google.com/macros/s/AKfycbwJAnU9QCJdI4UtEF8VFBK_1lgLrCmf-YLcCqEAjpgzPPusC1Tc8mHClovtR_23nuVi/exec?t=' + t;
+    document.body.appendChild(f);
+  }
+</script>
+</body>
+</html>
