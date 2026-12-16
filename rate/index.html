@@ -33,7 +33,9 @@ td .note{display:block;color:var(--mute);font-size:14px}
 label{display:block;font-size:14px;color:var(--mute)}
 input{width:100%;font:inherit;font-size:16px;padding:10px 12px;min-height:44px;margin-top:4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
 input:focus-visible{outline:3px solid var(--acc);outline-offset:1px;border-color:var(--ink)}
-.sum{margin-top:16px;border-top:2px solid var(--ink)}
+.vat{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:15px;color:var(--ink);min-height:44px;cursor:pointer}
+.vat input{width:22px;height:22px;min-height:0;margin:0;accent-color:#111}
+.sum{margin-top:8px;border-top:2px solid var(--ink)}
 .sum div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .sum .tot{font-weight:700;font-size:20px;border-bottom:0}
 .sum .tot span:last-child{background:var(--acc);color:var(--accInk);padding:0 8px;border-radius:3px}
@@ -66,6 +68,7 @@ footer .wrap{padding-top:18px;padding-bottom:18px}
     <div><label for="qSolar">Solar panels (pallets)</label><input id="qSolar" type="number" inputmode="numeric" min="0" step="1" value="0"></div>
     <div><label for="qOther">Other items (tons)</label><input id="qOther" type="number" inputmode="decimal" min="0" step="0.1" value="0"></div>
   </div>
+  <label class="vat"><input id="qVat" type="checkbox"> Add VAT 10% (tax invoice)</label>
   <div class="sum" id="sum"></div>
   <p class="hint">An estimate for one container. The final charge follows the actual loading.</p>
 </div></main>
@@ -108,13 +111,16 @@ function calc(){
   if(n&&R.news)items.push([`Newspaper ${n} t × ${f(R.news)}`,n*R.news]);
   if(s&&R.solar)items.push([`Solar panels ${s} pallet${s>1?'s':''} × ${f(R.solar)}`,s*R.solar]);
   if(o&&R.other)items.push([`Other items ${o} t → ${oR} t × ${f(R.other)}`,oR*R.other]);
-  const sub=items.reduce((a,b)=>a+b[1],0),vat=Math.round(sub*0.1);
+  const sub=items.reduce((a,b)=>a+b[1],0),withVat=$('qVat').checked,vat=Math.round(sub*0.1);
   $('sum').innerHTML=items.map(([k,v])=>`<div><span>${esc(k)}</span><span>${f(v)}</span></div>`).join('')+
-    `<div><span>Shoring charge (excl. VAT)</span><span>${f(sub)}</span></div>`+
-    `<div><span>VAT 10%</span><span>${f(vat)}</span></div>`+
-    `<div class="tot"><span>Total (KRW)</span><span>${f(sub+vat)}</span></div>`;
+    (withVat
+      ? `<div><span>Shoring charge (excl. VAT)</span><span>${f(sub)}</span></div>`+
+        `<div><span>VAT 10%</span><span>${f(vat)}</span></div>`+
+        `<div class="tot"><span>Total incl. VAT (KRW)</span><span>${f(sub+vat)}</span></div>`
+      : `<div class="tot"><span>Total, cash, no VAT (KRW)</span><span>${f(sub)}</span></div>`);
 }
 ['qNews','qSolar','qOther'].forEach(id=>$(id).addEventListener('input',calc));
+$('qVat').addEventListener('change',calc);
 const sc=document.createElement('script');
 sc.src=`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:json;responseHandler:rateCb&headers=1&sheet=${encodeURIComponent('단가표')}&t=${Date.now()}`;
 sc.onerror=fail;document.body.appendChild(sc);
