@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shoring rate card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f2f2ef);--mute:light-dark(#5b5b58,#a8a8a3);--plane:light-dark(#d8d8d4,#2a2a28);--line:light-dark(#cfcfca,#3a3a37);--acc:#ffe600;--accInk:#111}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:880px;margin:0 auto;padding:0 20px}
+header{background:var(--plane)}
+header .wrap{padding-top:28px;padding-bottom:28px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+.co{font-weight:700;font-size:15px;letter-spacing:.01em}
+h1{font-weight:500;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:6px 0 0}
+.base{background:var(--acc);color:var(--accInk);padding:14px 18px;border-radius:4px}
+.base small{display:block;font-size:13px}
+.base b{font-size:28px;font-weight:700;line-height:1.1}
+main .wrap{padding-top:28px;padding-bottom:40px}
+h2{font-size:20px;font-weight:700;margin:36px 0 10px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;padding:8px 10px;border-bottom:2px solid var(--ink)}
+td{padding:14px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.r,th.r{text-align:right;white-space:nowrap}
+td.r{font-weight:700;font-size:18px}
+td .note{display:block;color:var(--mute);font-size:14px}
+.notes{margin:14px 0 0;padding:0;list-style:none;color:var(--mute);font-size:15px}
+.notes li{padding:2px 0}
+.est{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+label{display:block;font-size:14px;color:var(--mute)}
+input{width:100%;font:inherit;font-size:16px;padding:10px 12px;min-height:44px;margin-top:4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+input:focus-visible{outline:3px solid var(--acc);outline-offset:1px;border-color:var(--ink)}
+.sum{margin-top:16px;border-top:2px solid var(--ink)}
+.sum div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.sum .tot{font-weight:700;font-size:20px;border-bottom:0}
+.sum .tot span:last-child{background:var(--acc);color:var(--accInk);padding:0 8px;border-radius:3px}
+.err{color:#b00020;font-weight:700}
+.hint{color:var(--mute);font-size:13px;margin-top:8px}
+footer{background:var(--plane);font-size:14px;color:var(--mute)}
+footer .wrap{padding-top:18px;padding-bottom:18px}
+.show-s{display:none}
+@media(max-width:600px){table{font-size:15px}td.r{font-size:16px}.est{grid-template-columns:minmax(0,1fr)}.hide-s{display:none}.show-s{display:inline}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div><div class="co">First&amp;CGK Shoring</div><h1>Container shoring rate card</h1></div>
+  <div class="base"><small>Basic shoring fee</small><b>KRW <span id="baseAmt">…</span></b><small>per container · excl. VAT</small></div>
+</div></header>
+
+<main><div class="wrap">
+  <h2>Rates</h2>
+  <table>
+    <thead><tr><th>Item</th><th class="hide-s">Unit</th><th class="r">Rate (KRW)</th></tr></thead>
+    <tbody id="rates"></tbody>
+  </table>
+  <ul class="notes" id="notes"></ul>
+  <p class="err" id="err" hidden>Rates could not be loaded. Please refresh the page.</p>
+
+  <h2>Estimate your container</h2>
+  <div class="est">
+    <div><label for="qNews">Newspaper (tons)</label><input id="qNews" type="number" inputmode="decimal" min="0" step="0.1" value="0"></div>
+    <div><label for="qSolar">Solar panels (pallets)</label><input id="qSolar" type="number" inputmode="numeric" min="0" step="1" value="0"></div>
+    <div><label for="qOther">Other items (tons)</label><input id="qOther" type="number" inputmode="decimal" min="0" step="0.1" value="0"></div>
+  </div>
+  <div class="sum" id="sum"></div>
+  <p class="hint">An estimate for one container. The final charge follows the actual loading.</p>
+</div></main>
+
+<footer><div class="wrap">First&amp;CGK Shoring · Container shoring rate card · Rates in Korean won (KRW)</div></footer>
+
+<script>
+{
+const SHEET='1drRyxcy66Zeekk7Wzzar_6c3UvuZbf2Wam4zL4CUaSc';
+const R={};let ready=false;
+const f=n=>Math.round(n).toLocaleString('en-US');
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+function fail(){$('err').hidden=false;$('baseAmt').textContent='—';$('sum').innerHTML=''}
+window.rateCb=function(res){
+  try{
+    if(!res||res.status==='error')return fail();
+    const rows=res.table.rows.map(r=>r.c.map(c=>c?(c.v??''):''));
+    const list=[],notes=[];
+    for(const [key,item,unit,rate,rem] of rows){
+      const k=String(key).trim();
+      if(k==='note'){if(item)notes.push(item);continue}
+      const v=Number(String(rate).replace(/,/g,''));
+      if(!k||!isFinite(v))continue;
+      R[k]=v;list.push([item,unit,v,rem]);
+    }
+    if(!('base' in R))return fail();
+    $('baseAmt').textContent=f(R.base);
+    $('rates').innerHTML=list.map(([a,u,r,n])=>
+      `<tr><td>${esc(a)}<span class="note"><span class="show-s">${esc(u)}${n?' · ':''}</span>${esc(n)}</span></td><td class="hide-s">${esc(u)}</td><td class="r">${f(r)}</td></tr>`).join('');
+    $('notes').innerHTML=notes.map(t=>`<li>${esc(t)}</li>`).join('');
+    ready=true;calc();
+  }catch(e){fail()}
+};
+const num=id=>{const v=parseFloat($(id).value);return isFinite(v)&&v>0?v:0};
+function calc(){
+  if(!ready)return;
+  const n=num('qNews'),s=Math.floor(num('qSolar')),o=num('qOther'),oR=Math.round(o);
+  const items=[['Basic shoring fee',R.base]];
+  if(n&&R.news)items.push([`Newspaper ${n} t × ${f(R.news)}`,n*R.news]);
+  if(s&&R.solar)items.push([`Solar panels ${s} pallet${s>1?'s':''} × ${f(R.solar)}`,s*R.solar]);
+  if(o&&R.other)items.push([`Other items ${o} t → ${oR} t × ${f(R.other)}`,oR*R.other]);
+  const sub=items.reduce((a,b)=>a+b[1],0),vat=Math.round(sub*0.1);
+  $('sum').innerHTML=items.map(([k,v])=>`<div><span>${esc(k)}</span><span>${f(v)}</span></div>`).join('')+
+    `<div><span>Shoring charge (excl. VAT)</span><span>${f(sub)}</span></div>`+
+    `<div><span>VAT 10%</span><span>${f(vat)}</span></div>`+
+    `<div class="tot"><span>Total (KRW)</span><span>${f(sub+vat)}</span></div>`;
+}
+['qNews','qSolar','qOther'].forEach(id=>$(id).addEventListener('input',calc));
+const sc=document.createElement('script');
+sc.src=`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:json;responseHandler:rateCb&headers=1&sheet=${encodeURIComponent('단가표')}&t=${Date.now()}`;
+sc.onerror=fail;document.body.appendChild(sc);
+setTimeout(()=>{if(!ready)fail()},15000);
+}
+</script>
+
+</body>
+</html>
