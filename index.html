@@ -22,6 +22,26 @@
       document.body.innerHTML = '<div id="msg">index.html 의 WEBAPP_URL 에 웹앱 주소를 넣어 주세요.</div>';
       return;
     }
+    var CKEY_RE = /^bk_cache_v4_[A-Za-z0-9]{0,64}$/;
+    var MAX_BYTES = 3 * 1024 * 1024;
+    window.addEventListener('message', function (e) {
+      if (typeof e.origin !== 'string' || !e.origin.startsWith('https://') || !e.origin.endsWith('.googleusercontent.com')) return;
+      var m = e.data;
+      if (!m || typeof m !== 'object') return;
+      if (typeof m.ckey !== 'string' || !CKEY_RE.test(m.ckey)) return;
+      var skey = 'shell_' + m.ckey;
+      if (m.type === 'bkc-get') {
+        var val = null;
+        try { val = localStorage.getItem(skey); } catch (_) { val = null; }
+        try { if (e.source) e.source.postMessage({ type: 'bkc-data', ckey: m.ckey, data: val }, e.origin); } catch (_) {}
+      } else if (m.type === 'bkc-set') {
+        if (typeof m.data !== 'string' || m.data.length > MAX_BYTES || new Blob([m.data]).size > MAX_BYTES) return;
+        try { localStorage.setItem(skey, m.data); }
+        catch (_) { try { localStorage.removeItem(skey); } catch (_) {} }
+      } else if (m.type === 'bkc-del') {
+        try { localStorage.removeItem(skey); } catch (_) {}
+      }
+    });
     // 이 페이지 주소의 ?k=… (없으면 보기 전용) 와 화면 바로 열기 값 v·go(영문 소문자만)를 웹앱에 넘김
     var q = new URLSearchParams(location.search);
     var k = (q.get('k') || '').replace(/[^A-Za-z0-9]/g, '');
