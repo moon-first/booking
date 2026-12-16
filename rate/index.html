@@ -64,9 +64,9 @@ footer .wrap{padding-top:18px;padding-bottom:18px}
 
   <h2>Estimate your container</h2>
   <div class="est">
+    <div><label for="qOther">Other items (tons)</label><input id="qOther" type="number" inputmode="decimal" min="0" step="0.1" value="0"></div>
     <div><label for="qNews">Newspaper (tons)</label><input id="qNews" type="number" inputmode="decimal" min="0" step="0.1" value="0"></div>
     <div><label for="qSolar">Solar panels (pallets)</label><input id="qSolar" type="number" inputmode="numeric" min="0" step="1" value="0"></div>
-    <div><label for="qOther">Other items (tons)</label><input id="qOther" type="number" inputmode="decimal" min="0" step="0.1" value="0"></div>
   </div>
   <label class="vat"><input id="qVat" type="checkbox"> Add VAT 10% (tax invoice)</label>
   <div class="sum" id="sum"></div>
@@ -108,9 +108,9 @@ function calc(){
   if(!ready)return;
   const n=num('qNews'),s=Math.floor(num('qSolar')),o=num('qOther'),oR=Math.round(o);
   const items=[['Basic shoring fee',R.base]];
+  if(o&&R.other)items.push([`Other items ${o} t → ${oR} t × ${f(R.other)}`,oR*R.other]);
   if(n&&R.news)items.push([`Newspaper ${n} t × ${f(R.news)}`,n*R.news]);
   if(s&&R.solar)items.push([`Solar panels ${s} pallet${s>1?'s':''} × ${f(R.solar)}`,s*R.solar]);
-  if(o&&R.other)items.push([`Other items ${o} t → ${oR} t × ${f(R.other)}`,oR*R.other]);
   const sub=items.reduce((a,b)=>a+b[1],0),withVat=$('qVat').checked,vat=Math.round(sub*0.1);
   $('sum').innerHTML=items.map(([k,v])=>`<div><span>${esc(k)}</span><span>${f(v)}</span></div>`).join('')+
     (withVat
