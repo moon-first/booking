@@ -22,10 +22,17 @@
       document.body.innerHTML = '<div id="msg">index.html 의 WEBAPP_URL 에 웹앱 주소를 넣어 주세요.</div>';
       return;
     }
-    // 이 페이지 주소의 ?k=… 를 그대로 웹앱에 넘김 (없으면 보기 전용)
-    var k = (new URLSearchParams(location.search).get('k') || '').replace(/[^A-Za-z0-9]/g, '');
+    // 이 페이지 주소의 ?k=… (없으면 보기 전용) 와 화면 바로 열기 값 v·go(영문 소문자만)를 웹앱에 넘김
+    var q = new URLSearchParams(location.search);
+    var k = (q.get('k') || '').replace(/[^A-Za-z0-9]/g, '');
+    var v = (q.get('v') || '').replace(/[^a-z]/g, '');
+    var go = (q.get('go') || '').replace(/[^a-z]/g, '');
+    var p = [];
+    if (k) p.push('k=' + k);
+    if (v) p.push('v=' + v);
+    if (go) p.push('go=' + go);
     var f = document.createElement('iframe');
-    f.src = WEBAPP_URL + (k ? '?k=' + k : '');
+    f.src = WEBAPP_URL + (p.length ? '?' + p.join('&') : '');
     f.setAttribute('allow', 'clipboard-read; clipboard-write');
     document.body.appendChild(f);
   })();
