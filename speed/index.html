@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>속도 시험</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 14px 12px 28px;
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #222;
+    background: #f7f8fa;
+  }
+  h1 { margin: 0 0 10px; font-size: 18px; }
+  .bar { display: flex; gap: 8px; margin-bottom: 10px; }
+  button {
+    flex: 1;
+    min-height: 42px;
+    border: 0;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #btnStart { background: #1a73e8; color: #fff; }
+  #btnCopy { background: #e8eaed; color: #222; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .status {
+    min-height: 20px;
+    margin: 0 0 10px;
+    font-size: 13px;
+    color: #555;
+  }
+  .notice {
+    padding: 20px 14px;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 15px;
+  }
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    background: #fff;
+    border: 1px solid #dcdfe4;
+    border-radius: 8px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  th, td {
+    padding: 7px 6px;
+    border-bottom: 1px solid #eceef2;
+    text-align: right;
+  }
+  th { background: #f1f3f6; font-weight: 600; color: #333; }
+  th:first-child, td:first-child,
+  th:nth-child(2), td:nth-child(2),
+  th:last-child, td:last-child { text-align: left; }
+  td.err { color: #c62828; white-space: normal; min-width: 90px; word-break: break-word; }
+  tr.avg td { background: #f4f8ff; font-weight: 600; }
+  .note { margin: 8px 2px 0; font-size: 12px; color: #666; }
+  #fallbackWrap { display: none; margin-top: 12px; }
+  #fallbackPre {
+    margin: 6px 0 0;
+    padding: 10px;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font: 12px/1.4 monospace;
+    overflow-x: auto;
+    user-select: all;
+    -webkit-user-select: all;
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+  // ▼ 여기에 웹앱 주소(…/exec 까지)를 넣으세요. 수정 열쇠(k=)는 넣지 마세요.
+  var WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwJAnU9QCJdI4UtEF8VFBK_1lgLrCmf-YLcCqEAjpgzPPusC1Tc8mHClovtR_23nuVi/exec';
+
+  (function () {
+    var app = document.getElementById('app');
+
+    if (!WEBAPP_URL || WEBAPP_URL.indexOf('여기에_웹앱주소') >= 0) {
+      app.innerHTML = '<div class="notice">speed/index.html 의 WEBAPP_URL 에 웹앱 주소를 넣어 주세요.</div>';
+      return;
+    }
+
+    var q = new URLSearchParams(location.search);
+    var k = (q.get('k') || '').replace(/[^A-Za-z0-9]/g, '');
+    if (!k) {
+      app.innerHTML = '<div class="notice">주소에 ?k= 를 붙여 주세요</div>';
+      return;
+    }
+
+    app.innerHTML =
+      '<h1>홈 데이터 속도 시험</h1>' +
+      '<div class="bar">' +
+        '<button id="btnStart" type="button">시험 시작</button>' +
+        '<button id="btnCopy" type="button" disabled>복사</button>' +
+      '</div>' +
+      '<p id="status" class="status">준비됨 (후보1 3회 → 후보2 3회 순차 실행)</p>' +
+      '<div class="table-wrap">' +
+        '<table>' +
+          '<thead><tr>' +
+            '<th>후보</th><th>회차</th><th>화면 뜸</th><th>데이터 도착</th><th>서버 ms</th><th>크기</th><th>오류</th>' +
+          '</tr></thead>' +
+          '<tbody id="tbody"></tbody>' +
+        '</table>' +
+      '</div>' +
+      '<p class="note">1회차는 서버 캐시가 비어 있을 수 있어 2·3회차 평균을 따로 계산합니다.</p>' +
+      '<div id="fallbackWrap">' +
+        '<p class="note">자동 복사에 실패했습니다. 아래 글을 선택해 복사해 주세요.</p>' +
+        '<pre id="fallbackPre"></pre>' +
+      '</div>';
+
+    var btnStart = document.getElementById('btnStart');
+    var btnCopy = document.getElementById('btnCopy');
+    var statusEl = document.getElementById('status');
+    var tbody = document.getElementById('tbody');
+    var fallbackWrap = document.getElementById('fallbackWrap');
+    var fallbackPre = document.getElementById('fallbackPre');
+
+    var rows = [];
+    var running = false;
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+      });
+    }
+
+    function fmtMs(v) {
+      return typeof v === 'number' ? v + 'ms' : '-';
+    }
+
+    function fmtBytes(v) {
+      return typeof v === 'number' ? v.toLocaleString('ko-KR') : '-';
+    }
+
+    function avgOf(cand, field) {
+      var vals = [];
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        if (r.cand === cand && (r.round === 2 || r.round === 3) && r.ok && typeof r[field] === 'number') {
+          vals.push(r[field]);
+        }
+      }
+      if (!vals.length) return null;
+      var sum = 0;
+      for (var j = 0; j < vals.length; j++) sum += vals[j];
+      return Math.round(sum / vals.length);
+    }
+
+    function okCount23(cand) {
+      var n = 0;
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        if (r.cand === cand && (r.round === 2 || r.round === 3) && r.ok) n++;
+      }
+      return n;
+    }
+
+    function buildSummaries() {
+      var list = [];
+      var cands = ['후보1', '후보2'];
+      for (var i = 0; i < cands.length; i++) {
+        var c = cands[i];
+        var cnt = okCount23(c);
+        list.push({
+          cand: c,
+          readyMs: c === '후보2' ? avgOf(c, 'readyMs') : null,
+          doneMs: avgOf(c, 'doneMs'),
+          serverMs: c === '후보1' ? avgOf(c, 'serverMs') : null,
+          note: cnt === 2 ? '-' : ('성공 ' + cnt + '/2')
+        });
+      }
+      return list;
+    }
+
+    function render(showAvg) {
+      var html = '';
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        html += '<tr>' +
+          '<td>' + esc(r.cand) + '</td>' +
+          '<td>' + r.round + '회</td>' +
+          '<td>' + (r.cand === '후보2' ? fmtMs(r.readyMs) : '-') + '</td>' +
+          '<td>' + fmtMs(r.doneMs) + '</td>' +
+          '<td>' + (r.cand === '후보1' ? fmtMs(r.serverMs) : '-') + '</td>' +
+          '<td>' + fmtBytes(r.bytes) + '</td>' +
+          '<td class="' + (r.err ? 'err' : '') + '">' + (r.err ? esc(r.err) : '-') + '</td>' +
+        '</tr>';
+      }
+      if (showAvg) {
+        var sums = buildSummaries();
+        for (var j = 0; j < sums.length; j++) {
+          var s = sums[j];
+          html += '<tr class="avg">' +
+            '<td>' + esc(s.cand) + '</td>' +
+            '<td>2·3평균</td>' +
+            '<td>' + (s.cand === '후보2' ? fmtMs(s.readyMs) : '-') + '</td>' +
+            '<td>' + fmtMs(s.doneMs) + '</td>' +
+            '<td>' + (s.cand === '후보1' ? fmtMs(s.serverMs) : '-') + '</td>' +
+            '<td>-</td>' +
+            '<td>' + esc(s.note) + '</td>' +
+          '</tr>';
+        }
+      }
+      tbody.innerHTML = html;
+    }
+
+    function buildPlainText() {
+      var lines = ['후보\t회차\t화면 뜸\t데이터 도착\t서버 ms\t크기\t오류'];
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        lines.push([
+          r.cand,
+          r.round + '회',
+          r.cand === '후보2' ? fmtMs(r.readyMs) : '-',
+          fmtMs(r.doneMs),
+          r.cand === '후보1' ? fmtMs(r.serverMs) : '-',
+          fmtBytes(r.bytes),
+          r.err || '-'
+        ].join('\t'));
+      }
+      var sums = buildSummaries();
+      for (var j = 0; j < sums.length; j++) {
+        var s = sums[j];
+        lines.push([
+          s.cand,
+          '2·3평균',
+          s.cand === '후보2' ? fmtMs(s.readyMs) : '-',
+          fmtMs(s.doneMs),
+          s.cand === '후보1' ? fmtMs(s.serverMs) : '-',
+          '-',
+          s.note
+        ].join('\t'));
+      }
+      return lines.join('\n');
+    }
+
+    async function runCand1(round) {
+      var row = { cand: '후보1', round: round, readyMs: null, doneMs: null, serverMs: null, bytes: null, err: '', ok: false };
+      var t0 = performance.now();
+      var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 30000);
+      try {
+        var opts = { redirect: 'follow' };
+        if (ctrl) opts.signal = ctrl.signal;
+        var resp = await fetch(WEBAPP_URL + '?act=home&lite=1&k=' + k, opts);
+        if (!resp.ok) {
+          row.err = 'HTTP ' + resp.status;
+          return row;
+        }
+        var data = await resp.json();
+        var elapsed = Math.round(performance.now() - t0);
+        if (!data || data.ok !== true) {
+          row.err = (data && data.denied) ? '권한 없음(denied)' : ((data && data.error) ? String(data.error) : '응답 오류');
+          return row;
+        }
+        row.doneMs = elapsed;
+        row.serverMs = typeof data.ms === 'number' ? data.ms : null;
+        row.bytes = typeof data.bytes === 'number' ? data.bytes : null;
+        row.ok = true;
+      } catch (e) {
+        if (e && e.name === 'AbortError') {
+          row.err = '시간 초과';
+        } else {
+          var name = (e && e.name) ? e.name : 'Error';
+          var msg = (e && e.message) ? e.message : String(e);
+          row.err = name + ': ' + msg;
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+      return row;
+    }
+
+    function runCand2(round) {
+      return new Promise(function (resolve) {
+        var row = { cand: '후보2', round: round, readyMs: null, doneMs: null, serverMs: null, bytes: null, err: '', ok: false };
+        var t0 = performance.now();
+        var finished = false;
+        var f = document.createElement('iframe');
+        f.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;border:0;opacity:0;pointer-events:none;';
+
+        function finish() {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          window.removeEventListener('message', onMsg);
+          if (f.parentNode) f.parentNode.removeChild(f);
+          resolve(row);
+        }
+
+        function onMsg(e) {
+          if (typeof e.origin !== 'string' || !e.origin.startsWith('https://') || !e.origin.endsWith('.googleusercontent.com')) return;
+          var m = e.data;
+          if (!m || typeof m !== 'object') return;
+          if (m.type === 'speed-ready') {
+            if (row.readyMs === null) row.readyMs = Math.round(performance.now() - t0);
+          } else if (m.type === 'speed-done') {
+            var elapsed = Math.round(performance.now() - t0);
+            if (m.ok === true) {
+              row.doneMs = elapsed;
+              row.bytes = typeof m.bytes === 'number' ? m.bytes : null;
+              row.ok = true;
+            } else {
+              row.err = m.error ? String(m.error) : '실패';
+            }
+            finish();
+          }
+        }
+
+        var timer = setTimeout(function () {
+          row.err = '시간 초과';
+          finish();
+        }, 30000);
+
+        window.addEventListener('message', onMsg);
+        f.src = WEBAPP_URL + '?v=speed&k=' + k;
+        document.body.appendChild(f);
+      });
+    }
+
+    btnStart.addEventListener('click', async function () {
+      if (running) return;
+      running = true;
+      rows = [];
+      btnStart.disabled = true;
+      btnCopy.disabled = true;
+      fallbackWrap.style.display = 'none';
+      render(false);
+
+      for (var i = 1; i <= 3; i++) {
+        statusEl.textContent = '진행 중: 후보1 (' + i + '/3)';
+        rows.push(await runCand1(i));
+        render(false);
+      }
+      for (var j = 1; j <= 3; j++) {
+        statusEl.textContent = '진행 중: 후보2 (' + j + '/3)';
+        rows.push(await runCand2(j));
+        render(false);
+      }
+
+      render(true);
+      statusEl.textContent = '시험 완료';
+      btnStart.disabled = false;
+      btnCopy.disabled = false;
+      running = false;
+    });
+
+    btnCopy.addEventListener('click', function () {
+      var text = buildPlainText();
+      function showFallback() {
+        fallbackPre.textContent = text;
+        fallbackWrap.style.display = 'block';
+        statusEl.textContent = '자동 복사 실패 — 아래 글을 직접 복사해 주세요.';
+      }
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        showFallback();
+        return;
+      }
+      navigator.clipboard.writeText(text).then(function () {
+        fallbackWrap.style.display = 'none';
+        statusEl.textContent = '결과 표를 클립보드에 복사했습니다.';
+      }).catch(showFallback);
+    });
+  })();
+</script>
+</body>
+</html>
