@@ -2076,45 +2076,49 @@ function quoteOptions_(data, port, ymd) {
     window.open(url.trim(), 'fsBooking');
   }
 
+  // 차장님 앱 주소 끝 #코드(-번호) → 그 메뉴·컨테이너 바로 열림 (차장님 앱 R1217-2, 12/18)
+  const CJ_HASH_ = {
+    buyer: 'buyer', inv: 'inv', frt: 'inv', bal: 'bal', pay: 'bal', shpay: 'bal',
+    cnee: 'cnee', veh: 'veh', chg: 'chg', bl: 'bl', sr: 'bl', doc: 'bl'
+  };
+
   function goChajang_(id, cn) {
     if (!HOME || !isHttpUrl_(HOME.chajangUrl)) {
       goBlank_(HOME ? HOME.chajangUrl : '', 'CHAJANG_APP_URL');
       return;
     }
     const menu = (id && CJ_MENU_[id]) || '';
+    const code = (id && CJ_HASH_[id]) || '';
     const rawCn = cn == null ? '' : String(cn).trim();
+    const normCn = rawCn.replace(/\s+/g, '').toUpperCase();
+    const okCn = /^[A-Z]{4}\d{7}$/.test(normCn);
     const dispCn = rawCn ? (fmtCn_(rawCn) || rawCn) : '';
+    let hash = '';
+    if (code) hash = code + (okCn ? '-' + normCn : '');
+    else if (okCn) hash = 'cn-' + normCn;
+    const url = HOME.chajangUrl.trim().split('#')[0] + (hash ? '#' + hash : '');
 
-    function notifyCopied_() {
-      if (menu) notify_(dispCn + ' 복사됨 → 차장님 앱 [' + menu + ']에서 붙여넣기');
-      else notify_(dispCn + ' 복사됨 → 차장님 앱에서 붙여넣기');
-    }
-    function notifyMenuOnly_() {
-      if (menu) notify_('차장님 앱 [' + menu + '] 메뉴로 가세요');
-    }
-
+    // #이 안 먹는 창(대화창 옆·설치 앱)을 대비해 번호는 계속 복사
     if (rawCn) {
+      const copyText = okCn ? normCn : rawCn;
+      const done = function (copied) {
+        notify_('차장님 앱' + (menu ? ' [' + menu + ']' : '') + '에서 ' + dispCn + ' 여는 중' + (copied ? ' (번호도 복사됨)' : ''));
+      };
       let triedAsync = false;
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
         try {
           triedAsync = true;
-          navigator.clipboard.writeText(rawCn).then(notifyCopied_, function () {
-            if (infoExecCopy_(rawCn)) notifyCopied_();
-            else notifyMenuOnly_();
-          });
+          navigator.clipboard.writeText(copyText).then(function () { done(true); }, function () { done(infoExecCopy_(copyText)); });
         } catch (e) {
           triedAsync = false;
         }
       }
-      if (!triedAsync) {
-        if (infoExecCopy_(rawCn)) notifyCopied_();
-        else notifyMenuOnly_();
-      }
-    } else {
-      notifyMenuOnly_();
+      if (!triedAsync) done(infoExecCopy_(copyText));
+    } else if (menu) {
+      notify_('차장님 앱 [' + menu + '] 여는 중');
     }
 
-    goBlank_(HOME.chajangUrl, 'CHAJANG_APP_URL');
+    window.open(url, 'fsChajang');   // 같은 창 다시 쓰기 (부킹 보드와 같은 방식)
   }
 
   function openModal_(id) { $(id).classList.add('open'); }
