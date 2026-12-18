@@ -22,6 +22,20 @@
       document.body.innerHTML = '<div id="msg">index.html 의 WEBAPP_URL 에 웹앱 주소를 넣어 주세요.</div>';
       return;
     }
+    // 통합 앱(v=app)·견적 바로 열기(go=quote)는 GitHub에서 바로 뜨는 app2로 (12/18). 예전 방식은 주소 끝에 &old=1
+    (function () {
+      var q0 = new URLSearchParams(location.search);
+      var v0 = (q0.get("v") || "").replace(/[^a-z]/g, "");
+      var go0 = (q0.get("go") || "").replace(/[^a-z]/g, "");
+      if ((v0 === "app" || go0 === "quote") && q0.get("old") !== "1") {
+        var k0 = (q0.get("k") || "").replace(/[^A-Za-z0-9]/g, "");
+        var p0 = [];
+        if (k0) p0.push("k=" + k0);
+        if (go0 === "quote") p0.push("go=quote");
+        location.replace("app2/" + (p0.length ? "?" + p0.join("&") : "") + location.hash);
+        throw new Error("app2로 이동");
+      }
+    })();
     var CKEY_RE = /^bk_cache_v4_[A-Za-z0-9]{0,64}$/;
     var MAX_BYTES = 3 * 1024 * 1024;
     window.addEventListener('message', function (e) {
