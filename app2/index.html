@@ -82,6 +82,12 @@ body.booting #app,body.booting #tabbar{pointer-events:none;user-select:none;opac
 .sitem .sinfo{flex:1;min-width:0}
 .sitem .sinfo b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sitem .sinfo span{font-size:12px;color:var(--sub)}
+.ssec{padding:7px 14px 4px;font-size:11.5px;font-weight:700;color:var(--fa);border-top:1px solid var(--ln)}
+.ssec:first-child{border-top:0}
+.ssec+.sitem{border-top:0}
+.sfoot{padding:8px 14px;font-size:12px;color:var(--sub);text-align:center;border-top:1px solid var(--ln)}
+.sitem.sfind{justify-content:center;font-size:13px;font-weight:700;color:var(--blue)}
+.sitem .senter{margin-left:auto;font-size:11.5px;color:var(--fa);font-weight:600;white-space:nowrap}
 
 .chip{margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid var(--ln);border-radius:10px;padding:6px 11px;font-size:12.5px;color:var(--sub);font-weight:600;background:var(--pn);flex:none}
 .chip:hover{border-color:var(--sub)}
@@ -2061,6 +2067,15 @@ function quoteOptions_(data, port, ymd) {
     window.open(url.trim(), '_blank', 'noopener,noreferrer');
   }
 
+  function goBooking_() {
+    const url = HOME ? HOME.bookingUrl : '';
+    if (!isHttpUrl_(url)) {
+      notify_('주소 설정 전 (WEBAPP_URL)');
+      return;
+    }
+    window.open(url.trim(), 'fsBooking');
+  }
+
   function goChajang_(id, cn) {
     if (!HOME || !isHttpUrl_(HOME.chajangUrl)) {
       goBlank_(HOME ? HOME.chajangUrl : '', 'CHAJANG_APP_URL');
@@ -2413,7 +2428,7 @@ function quoteOptions_(data, port, ymd) {
       return;
     }
     if (item.go === 'booking') {
-      goTop_(HOME.bookingUrl, 'WEBAPP_URL');
+      goBooking_();
       return;
     }
     if (item.go === 'fund') {
@@ -2433,18 +2448,119 @@ function quoteOptions_(data, port, ymd) {
     inp.select();
   }
 
+  function renderSearchItem_(it) {
+    const title = [it.buyer, it.port].filter(Boolean).join(' · ') || '(바이어 없음)';
+    const sub = [it.bk, it.date, it.site, it.time].filter(Boolean).join(' · ');
+    return '<button type="button" class="sitem" data-search-cn="' + esc_(it.cn || '') + '">' +
+      '<span class="scn">' + esc_(it.cn ? fmtCn_(it.cn) : '번호 미입력') + '</span>' +
+      '<div class="sinfo"><b>' + esc_(title) + '</b>' + (sub ? '<span>' + esc_(sub) + '</span>' : '') + '</div>' +
+      '<span class="tag ' + statusTagClass_(it.status) + '">' + esc_(it.status || '-') + '</span>' +
+    '</button>';
+  }
+
+  function searchDirectRowHtml_(q) {
+    const norm = String(q || '').replace(/\s+/g, '').toUpperCase();
+    if (!/^[A-Z]{4}\d{7}$/.test(norm)) return '';
+    return '<button type="button" class="sitem" data-search-cn="' + esc_(norm) + '">' +
+      '<span class="scn">' + esc_(fmtCn_(norm)) + '</span>' +
+      '<div class="sinfo"><b>상세 열기</b></div>' +
+      '<span class="senter">Enter ↵</span>' +
+    '</button>';
+  }
+
+  function searchLocalMatches_(q) {
+    const clean = String(q || '').trim();
+    if (clean.length < 2) return [];
+    const qCn = clean.replace(/\s+/g, '').toUpperCase();
+    const qBuyer = clean.toLowerCase();
+    const lists = [
+      HOME && HOME.recent,
+      HOME && HOME.today,
+      FIND_LAST_ITEMS
+    ];
+    const seen = Object.create(null);
+    const out = [];
+    for (let i = 0; i < lists.length && out.length < 5; i++) {
+      const arr = lists[i];
+      if (!Array.isArray(arr)) continue;
+      for (let j = 0; j < arr.length && out.length < 5; j++) {
+        const it = arr[j];
+        if (!it) continue;
+        const cnNorm = String(it.cn || '').replace(/\s+/g, '').toUpperCase();
+        const buyerLow = String(it.buyer || '').toLowerCase();
+        const hitCn = cnNorm && qCn && cnNorm.indexOf(qCn) >= 0;
+        const hitBuyer = buyerLow && buyerLow.indexOf(qBuyer) >= 0;
+        if (!hitCn && !hitBuyer) continue;
+        if (cnNorm) {
+          if (seen[cnNorm]) continue;
+          seen[cnNorm] = true;
+        }
+        out.push(it);
+      }
+    }
+    return out;
+  }
+
+  function renderSearchDefault_() {
+    const drop = $('sdrop');
+    const recentSrc = (HOME && Array.isArray(HOME.recent)) ? HOME.recent : [];
+    const todaySrc = (HOME && Array.isArray(HOME.today)) ? HOME.today : [];
+    const seen = Object.create(null);
+    const recent = [];
+    for (let i = 0; i < recentSrc.length && recent.length < 5; i++) {
+      const r = recentSrc[i];
+      if (!r || !r.cn) continue;
+      const cnNorm = String(r.cn).replace(/\s+/g, '').toUpperCase();
+      if (!cnNorm || seen[cnNorm]) continue;
+      seen[cnNorm] = true;
+      recent.push(r);
+    }
+    const today = [];
+    for (let i = 0; i < todaySrc.length && today.length < 5; i++) {
+      const r = todaySrc[i];
+      if (!r || !r.cn) continue;
+      const cnNorm = String(r.cn).replace(/\s+/g, '').toUpperCase();
+      if (!cnNorm || seen[cnNorm]) continue;
+      seen[cnNorm] = true;
+      today.push(r);
+    }
+    let html = '';
+    if (recent.length) {
+      html += '<div class="ssec">최근 본 컨테이너</div>' + recent.map(renderSearchItem_).join('');
+    }
+    if (today.length) {
+      html += '<div class="ssec">오늘 작업</div>' + today.map(renderSearchItem_).join('');
+    }
+    html += '<button type="button" class="sitem sfind" data-search-find="1">조건으로 찾기 →</button>';
+    drop.setAttribute('data-stale', '1');
+    drop.innerHTML = html;
+    drop.classList.add('open');
+  }
+
+  function renderSearchPending_(q, keepClosed) {
+    const drop = $('sdrop');
+    const directHtml = searchDirectRowHtml_(q);
+    const local = searchLocalMatches_(q);
+    if (directHtml || local.length) {
+      drop.innerHTML = directHtml + local.map(renderSearchItem_).join('') + '<div class="sfoot">서버에서 더 찾는 중…</div>';
+    } else {
+      drop.innerHTML = '<div class="smsg">서버에서 찾는 중…</div>';
+    }
+    if (!keepClosed) drop.classList.add('open');
+  }
+
   function runSearch_(q) {
     const drop = $('sdrop');
     const clean = String(q || '').trim();
     if (clean.length < 2) {
+      searchSeq++;
       drop.classList.remove('open');
       drop.innerHTML = '';
       return;
     }
     const seq = ++searchSeq;
-    drop.removeAttribute('data-stale');
-    drop.innerHTML = '<div class="smsg">검색 중…</div>';
-    drop.classList.add('open');
+    drop.setAttribute('data-stale', '1');
+    renderSearchPending_(clean, !drop.classList.contains('open') && document.activeElement !== $('qInput'));
 
     google.script.run
       .withSuccessHandler(function (res) {
@@ -2453,12 +2569,21 @@ function quoteOptions_(data, port, ymd) {
           showGate_('열쇠가 맞지 않습니다', true);
           return;
         }
+        drop.removeAttribute('data-stale');
         const items = (res && res.items) ? res.items : [];
+        const directHtml = searchDirectRowHtml_(clean);
         if (!items.length) {
-          drop.innerHTML = '<div class="smsg">검색 결과가 없습니다.</div>';
+          const local = searchLocalMatches_(clean);
+          if (local.length) {
+            drop.innerHTML = directHtml + local.map(renderSearchItem_).join('') + '<div class="sfoot">서버 결과 없음</div>';
+          } else if (directHtml) {
+            drop.innerHTML = directHtml + '<div class="sfoot">검색 결과가 없습니다.</div>';
+          } else {
+            drop.innerHTML = '<div class="smsg">검색 결과가 없습니다.</div>';
+          }
           return;
         }
-        let html = '';
+        let html = directHtml;
         items.forEach(function (it) {
           const title = [it.buyer, it.port].filter(Boolean).join(' · ') || '(바이어 없음)';
           const sub = [it.bk, it.date].filter(Boolean).join(' · ');
@@ -2473,7 +2598,14 @@ function quoteOptions_(data, port, ymd) {
       })
       .withFailureHandler(function (err) {
         if (seq !== searchSeq) return;
-        drop.innerHTML = '<div class="smsg" style="color:var(--red)">검색 오류: ' + esc_(err && err.message ? err.message : err) + '</div>';
+        const msg = '검색 오류: ' + esc_(err && err.message ? err.message : err);
+        const directHtml = searchDirectRowHtml_(clean);
+        const local = searchLocalMatches_(clean);
+        if (directHtml || local.length) {
+          drop.innerHTML = directHtml + local.map(renderSearchItem_).join('') + '<div class="sfoot" style="color:var(--red)">' + msg + '</div>';
+        } else {
+          drop.innerHTML = '<div class="smsg" style="color:var(--red)">' + msg + '</div>';
+        }
       })
       .appSearch(KEY, clean);
   }
@@ -2779,7 +2911,7 @@ function quoteOptions_(data, port, ymd) {
       return;
     }
     if (item.id === 'nodispatch' || item.id === 'nocn') {
-      goTop_(HOME.bookingUrl, 'WEBAPP_URL');
+      goBooking_();
       return;
     }
     if (item.id === 'photo') {
@@ -7479,29 +7611,51 @@ function quoteOptions_(data, port, ymd) {
   $('todayMoreBtn').addEventListener('click', function () {
     if (!HOME) return;
     hit_('nav', 'booking', '');
-    goTop_(HOME.bookingUrl, 'WEBAPP_URL');
+    goBooking_();
   });
   $('homeRefreshBtn').addEventListener('click', refreshHome_);
 
   $('qInput').addEventListener('input', function (ev) {
     const val = ev.target.value;
+    const clean = String(val || '').trim();
     $('sdrop').setAttribute('data-stale', '1');   // 새 결과 전 Enter 막기
     if (searchTimer) clearTimeout(searchTimer);
-    searchTimer = setTimeout(function () { runSearch_(val); }, 240);
+    if (clean.length < 2) {
+      searchSeq++;
+      renderSearchDefault_();
+      return;
+    }
+    renderSearchPending_(clean);
+    searchTimer = setTimeout(function () { runSearch_(clean); }, 400);
   });
 
   $('qInput').addEventListener('focus', function () {
-    if ($('qInput').value.trim().length >= 2 && $('sdrop').innerHTML) {
+    if ($('qInput').value.trim().length < 2) {
+      renderSearchDefault_();
+    } else if (!$('sdrop').innerHTML || $('sdrop').querySelector('.sfoot') && $('sdrop').getAttribute('data-stale')) {
+      runSearch_($('qInput').value);   // 지난번 찾다 만 목록이면 다시 찾기
+    } else {
       $('sdrop').classList.add('open');
     }
   });
 
   $('sdrop').addEventListener('click', function (ev) {
+    if (ev.target.closest('[data-search-find]')) {
+      if (searchTimer) clearTimeout(searchTimer);
+      searchSeq++;
+      openFind_();
+      return;
+    }
     const btn = ev.target.closest('[data-search-cn]');
     if (!btn) return;
     const cn = btn.getAttribute('data-search-cn');
-    if (cn) openContainer_(cn);
-    else notify_('컨테이너번호가 아직 입력되지 않았습니다.');
+    if (cn) {
+      if (searchTimer) clearTimeout(searchTimer);
+      searchSeq++;
+      openContainer_(cn);
+    } else {
+      notify_('컨테이너번호가 아직 입력되지 않았습니다.');
+    }
   });
 
   $('sideNav').addEventListener('click', function (ev) {
@@ -7533,7 +7687,7 @@ function quoteOptions_(data, port, ymd) {
     const st = ev.target.closest('[data-pipe]');
     if (!st || !HOME) return;
     if (st.getAttribute('data-pipe') === 'chajang') goChajang_(st.getAttribute('data-pipe-id') || '', '');
-    else goTop_(HOME.bookingUrl, 'WEBAPP_URL');
+    else goBooking_();
   });
 
   $('todoList').addEventListener('click', function (ev) {
@@ -7546,7 +7700,7 @@ function quoteOptions_(data, port, ymd) {
     if (!btn || !HOME) return;
     const cn = btn.getAttribute('data-today-cn');
     if (cn) openContainer_(cn);
-    else goTop_(HOME.bookingUrl, 'WEBAPP_URL');
+    else goBooking_();
   });
 
   $('recentSec').addEventListener('click', function (ev) {
@@ -7570,7 +7724,7 @@ function quoteOptions_(data, port, ymd) {
     const nxBtn = ev.target.closest('[data-next-go]');
     if (nxBtn && HOME) {
       const go = nxBtn.getAttribute('data-next-go');
-      if (go === 'booking') goTop_(HOME.bookingUrl, 'WEBAPP_URL');
+      if (go === 'booking') goBooking_();
       else if (go === 'chajang') goChajang_('', CURRENT_DETAIL ? CURRENT_DETAIL.cn : '');
     }
   });
@@ -7584,7 +7738,7 @@ function quoteOptions_(data, port, ymd) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (tab === 'booking') {
       hit_('nav', 'booking', '');
-      goTop_(HOME.bookingUrl, 'WEBAPP_URL');
+      goBooking_();
     } else if (tab === 'search') {
       openFind_();
     } else if (tab === 'photo') {
