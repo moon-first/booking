@@ -1791,6 +1791,201 @@ function quoteOptions_(data, port, ymd) {
 
   return out;
 }
+function quoteConfirmText_(data, opt) {
+  function s_(v) {
+    return v == null ? '' : String(v).trim();
+  }
+  function pKey_(v) {
+    return s_(v).toLowerCase().replace(/[^a-z]/g, '');
+  }
+  function roundInt_(n) {
+    if (typeof n !== 'number' || !isFinite(n)) return null;
+    return n === 0 ? 0 : (n < 0 ? -Math.round(-n) : Math.round(n));
+  }
+  function fmtInt_(n) {
+    const rounded = roundInt_(n);
+    if (rounded === null) return '';
+    const parts = String(rounded).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return parts.join('.');
+  }
+  function fmtMd_(dStr) {
+    const m = String(dStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return String(dStr || '');
+    return m[2] + '-' + m[3];
+  }
+
+  const d = (data && typeof data === 'object') ? data : {};
+  const o = (opt && typeof opt === 'object') ? opt : {};
+  const shipper = s_(o.shipper);
+  const workYmd = s_(o.workYmd) || s_(d.today);
+  const rawPort = s_(o.port);
+  const reqCar = s_(o.carrier);
+  const reqFwd = s_(o.fwd);
+  const reqPay = s_(o.pay);
+  const rawQty = (o.qty === '' || o.qty === null || o.qty === undefined || typeof o.qty === 'boolean') ? NaN : Number(o.qty);
+  const qty = (isFinite(rawQty) && Math.floor(rawQty) === rawQty && rawQty >= 1 && rawQty <= 5) ? rawQty : 1;
+  const chg = (o.change && typeof o.change === 'object') ? o.change : null;
+  const isChange = Boolean(chg);
+  const prevLine = isChange ? s_(chg.line) : '';
+  const prevFwd = isChange ? s_(chg.fwd) : '';
+  const prevPort = isChange ? s_(chg.port) : '';
+  const prevDate = isChange ? s_(chg.date) : '';
+
+  if (!rawPort) return { ok: false, error: '도착항을 선택해 주세요' };
+  if (!reqCar) return { ok: false, error: '선사를 선택해 주세요' };
+
+  // 도착항 정규화 (quoteCalc_와 동일)
+  const portList = Array.isArray(d.ports) ? d.ports : [];
+  const rawPortLower = rawPort.toLowerCase();
+  const rawPortAlpha = pKey_(rawPort);
+  let exactPort = null;
+  let alphaPort = null;
+  for (let i = 0; i < portList.length; i++) {
+    const p = portList[i];
+    if (!p || !p.port) continue;
+    const pn = s_(p.port);
+    if (!exactPort && pn.toLowerCase() === rawPortLower) exactPort = p;
+    if (!alphaPort && rawPortAlpha && pKey_(pn) === rawPortAlpha) alphaPort = p;
+  }
+  const portObj = exactPort || alphaPort;
+  const portName = portObj ? s_(portObj.port) : rawPort;
+  const country = portObj ? s_(portObj.country) : '';
+  const portLower = portName.toLowerCase();
+
+  const opts = quoteOptions_(d, portName, workYmd);
+  const carKey = reqCar.toLowerCase();
+  const fwdKey = reqFwd.toLowerCase();
+  let picked = null;
+  for (let i = 0; i < opts.length; i++) {
+    const r = opts[i];
+    if (s_(r.carrier).toLowerCase() === carKey && s_(r.fwd).toLowerCase() === fwdKey &&
+        s_(r.pay).toLowerCase() === reqPay.toLowerCase()) {
+      picked = r;
+      break;
+    }
+  }
+  if (!picked) {
+    return { ok: false, error: '선택한 날짜에 유효한 운임 조합을 찾지 못했어요' };
+  }
+
+  const rawSellOvr = o.sellOvr;
+  if (typeof rawSellOvr === 'number' && isFinite(rawSellOvr) &&
+      Math.floor(rawSellOvr) === rawSellOvr && rawSellOvr >= 1000 && rawSellOvr <= 20000) {
+    let ovrSellText = 'USD ' + fmtInt_(rawSellOvr);
+    if (picked.special) {
+      if (picked.pay) ovrSellText += ' (payment in ' + picked.pay + ')';
+    } else if (picked.allIn) {
+      ovrSellText += ' (All-in' + (picked.cert ? ', Certificate included' : '') + ')';
+    } else if (picked.cert) {
+      ovrSellText += ' (Certificate included)';
+    }
+    picked = Object.assign({}, picked, { sell: rawSellOvr, sellText: ovrSellText });
+  }
+
+  // 프리타임 (대소문자 무관, quoteCalc_와 동일 규칙)
+  const ftByLower = Object.create(null);
+  const rawFt = (d.freeTime && typeof d.freeTime === 'object') ? d.freeTime : {};
+  const ftKeys = Object.keys(rawFt);
+  for (let i = 0; i < ftKeys.length; i++) {
+    ftByLower[ftKeys[i].toLowerCase()] = rawFt[ftKeys[i]];
+  }
+  const ft = ftByLower[picked.carrier.toLowerCase()] || null;
+  const kr = (ft && typeof ft.kr === 'number' && isFinite(ft.kr)) ? ft.kr : null;
+  const isTema = portLower === 'tema';
+  const dsT = (isTema && ft && typeof ft.tema === 'number' && isFinite(ft.tema)) ? ft.tema : null;
+
+  const fromName = s_(d.from);
+  const headLines = [];
+  if (shipper) headLines.push('Shipper: ' + shipper);
+  headLines.push('Workplace: ' + fromName);
+  headLines.push('Work Date: ' + fmtMd_(workYmd) + (prevDate && prevDate !== workYmd ? (' (was ' + fmtMd_(prevDate) + ')') : ''));
+
+  const sellNum = roundInt_(picked.sell);
+  const lineChanged = isChange && prevLine && prevLine.toLowerCase() !== 'unknown' &&
+    prevLine.toLowerCase() !== picked.carrier.toLowerCase();
+  const sizeLine = (!isChange && qty >= 2) ? ('SIZE: 40HQ x ' + qty) : 'SIZE: 40HQ';
+  const bodyLines = [
+    'PORT: INCHEON - ' + portName.toUpperCase() +
+      (prevPort && prevPort.toLowerCase() !== 'unknown' && pKey_(prevPort) !== pKey_(portName) ? (' (was ' + prevPort.toUpperCase() + ')') : ''),
+    'LINE: ' + picked.carrier + (lineChanged ? (' (was ' + prevLine + ')') : ''),
+    sizeLine,
+    'RATE: ' + String(sellNum) + 'usd'
+  ];
+  if (picked.fwd) {
+    const fwdChanged = isChange && prevFwd && prevFwd.toLowerCase() !== 'unknown' &&
+      prevFwd.toLowerCase() !== picked.fwd.toLowerCase();
+    bodyLines.push('SHIPPING: ' + picked.fwd + (fwdChanged ? (' (was ' + prevFwd + ')') : ''));
+  }
+  if (picked.pay) {
+    bodyLines.push('PAYMENT: ' + picked.pay);
+  }
+  bodyLines.push('FREE TIME (KOREA): ' + (kr !== null ? (kr + ' days') : 'To be confirmed'));
+  if (dsT !== null) {
+    bodyLines.push('FREE TIME (' + country + '): ' + dsT + ' days');
+  }
+
+  // Remarks (quoteCalc_가 선사 1개일 때 만드는 문구와 글자 동일)
+  const feeTxt =
+    'After container pick-up, once the ' +
+    (kr !== null ? (kr + '-day free time') : 'free time') +
+    ' in Korea is exceeded, a charge of KRW ' + fmtInt_(d.feeKrw) +
+    ' per day will apply, based on the shipping date.';
+
+  const baseRemarks = Array.isArray(d.remarks) ? d.remarks : [];
+  const rmAll = baseRemarks.concat([feeTxt]);
+  const rmList = [];
+  for (let i = 0; i < rmAll.length; i++) {
+    const rm = s_(rmAll[i]);
+    if (rm) rmList.push((rmList.length + 1) + '. ' + rm);
+  }
+
+  // 쇼링비 단가표 링크 (견적 문구 'Rate card:' 줄과 같은 값)
+  const rcUrl = (d.shoring && typeof d.shoring === 'object') ? s_(d.shoring.url) : '';
+  const rateCardTxt = rcUrl ? ('Rate card: ' + rcUrl + '\n\n') : '';
+
+  const bodyText =
+    headLines.join('\n') + '\n\n' +
+    bodyLines.join('\n') + '\n\n' +
+    'Remarks:\n' +
+    rmList.join('\n') + '\n\n' +
+    rateCardTxt +
+    'Best regards, ' + fromName;
+  const text = isChange ? ('BOOKING CHANGE\n\n' + bodyText) : bodyText;
+
+  // 짧은 문자 (바이어용 문구와 따로 보내는 요약, 줄마다 한 줄 띄움)
+  const shortLines = [];
+  if (shipper) shortLines.push('Shipper: ' + shipper.replace(/\s*\(([+\d][\d\s+\-]*)\)\s*$/, ' $1'));
+  shortLines.push('Work Location: ' + fromName);
+  shortLines.push(headLines[headLines.length - 1]);
+  shortLines.push(bodyLines[0]);
+  shortLines.push(bodyLines[1]);
+  shortLines.push('SIZE: 40"HQ' + ((!isChange && qty >= 2) ? (' x ' + qty) : ''));
+  let shortRate = 'RATE: ' + String(sellNum) + 'USD';
+  if (picked.fwd) {
+    const fwdChanged2 = isChange && prevFwd && prevFwd.toLowerCase() !== 'unknown' &&
+      prevFwd.toLowerCase() !== picked.fwd.toLowerCase();
+    shortRate += ' / ' + picked.fwd + (fwdChanged2 ? (' (was ' + prevFwd + ')') : '');
+  }
+  shortLines.push(shortRate);
+  const shortBody = shortLines.join('\n\n');
+  const shortText = isChange ? ('BOOKING CHANGE\n\n' + shortBody) : shortBody;
+
+  const outRow = {
+    carrier: picked.carrier,
+    fwd: picked.fwd,
+    sell: picked.sell,
+    sellText: picked.sellText,
+    from: picked.from,
+    to: picked.to,
+    allIn: picked.allIn,
+    cert: picked.cert,
+    special: picked.special
+  };
+  if (picked.pay) outRow.pay = picked.pay;
+
+  return { ok: true, text: text, shortText: shortText, row: outRow, port: portName };
+}
   const KEY = document.body.getAttribute('data-key') || '';
   const INIT_GO = document.body.getAttribute('data-go') || '';
   const QUOTE_PRELOAD = null;
@@ -6473,6 +6668,7 @@ function quoteOptions_(data, port, ymd) {
         '</div>';
     }
 
+    const shortTxt = quoteShortText_();
     box.innerHTML =
       changeBarHtml +
       pickBarHtml +
@@ -6484,6 +6680,13 @@ function quoteOptions_(data, port, ymd) {
         '<div class="qt-act-btns">' +
           '<button type="button" class="ms-btn info-primary qt-act-btn" id="quoteCopyBtn"' + ((txt && !sellState.hasErr) ? '' : ' disabled') + '>복사</button>' +
           '<button type="button" class="' + cfmBtnCls + '" id="quoteConfirmToggleBtn"' + (rows.length ? '' : ' disabled') + '>' + (QUOTE_CFM_OPEN ? '부킹 확정 닫기 ▴' : '부킹 확정 ▾') + '</button>' +
+        '</div>' +
+        '<div class="qt-cfm-prev' + (shortTxt ? '' : ' hidden') + '" id="quoteShortWrap">' +
+          '<div class="qt-cfm-hd"><span>짧은 문자</span></div>' +
+          '<pre class="qt-pre" id="quoteShortPre">' + esc_(shortTxt) + '</pre>' +
+          '<div class="qt-act-btns">' +
+            '<button type="button" class="ms-btn qt-act-btn" id="quoteShortCopyBtn"' + ((shortTxt && !sellState.hasErr) ? '' : ' disabled') + '>짧은 문자 복사</button>' +
+          '</div>' +
         '</div>' +
         '<div class="qt-cfg-bar">' +
           '<button type="button" class="qt-cfg-btn' + (QUOTE_CFG_TO_OPEN ? ' on' : '') + '" data-qt-cfg="to" id="quoteCfgToBtn">' + esc_(toLabel) + '</button>' +
@@ -6633,6 +6836,44 @@ function quoteOptions_(data, port, ymd) {
     if (QUOTE_PORT) quoteCalcLocal_(true);
     quoteRenderDates_();
     quoteRenderResult_();
+  }
+
+  // ④ 견적 문구용 짧은 문자 (선사·포워딩 조합이 하나일 때만, Shipper는 이름만 — 전체 번호는 화면에 없음)
+  function quoteShortText_() {
+    if (QUOTE_CHANGE || !QUOTE_BOOT || !QUOTE_BOOT.data || !QUOTE_PORT) return '';
+    if (typeof quoteConfirmText_ !== 'function') return '';
+    const target = quoteSellTarget_();
+    if (!target) return '';
+    const ymd = (QUOTE_RES && QUOTE_RES.date) || QUOTE_DATE || QUOTE_BOOT.today || '';
+    const data = QUOTE_BOOT.data.today ? QUOTE_BOOT.data : Object.assign({}, QUOTE_BOOT.data, { today: QUOTE_BOOT.today });
+    const o = {
+      shipper: (!QUOTE_IS_CUSTOM && QUOTE_BUYER) ? QUOTE_BUYER : QUOTE_TO,
+      workYmd: ymd,
+      port: QUOTE_PORT,
+      carrier: target.carrier,
+      fwd: target.fwd,
+      pay: target.pay,
+      qty: 1
+    };
+    const ovr = quoteActiveSellOvr_(target);
+    if (ovr !== undefined) o.sellOvr = ovr;
+    try {
+      const r = quoteConfirmText_(data, o);
+      return (r && r.ok && r.shortText) ? String(r.shortText) : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function quoteRefreshShort_(hasErr) {
+    const wrap = $('quoteShortWrap');
+    if (!wrap) return;
+    const t = quoteShortText_();
+    wrap.classList.toggle('hidden', !t);
+    const pre = $('quoteShortPre');
+    if (pre) pre.textContent = t;
+    const btn = $('quoteShortCopyBtn');
+    if (btn) btn.disabled = !t || Boolean(hasErr);
   }
 
   function quoteCopyOnly_() {
@@ -7447,6 +7688,18 @@ function quoteOptions_(data, port, ymd) {
       quoteCopyOnly_();
       return;
     }
+    if (ev.target.closest('#quoteShortCopyBtn')) {
+      if (quoteSellHasError_()) { notify_('1,000~20,000 사이 정수로 넣어 주세요'); return; }
+      const st4 = quoteShortText_();
+      if (!st4) { notify_('복사할 문구가 없어요.'); return; }
+      infoCopy_(st4, function () {
+        quoteHideCopyBox_();
+        notify_('짧은 문자 복사했어요');
+      }, function (fallbackText) {
+        quoteShowCopyBox_(fallbackText);
+      });
+      return;
+    }
     if (ev.target.closest('#quoteSellResetBtn')) {
       if (QUOTE_CFM_SAVING) return;
       quoteClearSellOvr_();
@@ -7639,6 +7892,7 @@ function quoteOptions_(data, port, ymd) {
         quoteCalcLocal_(false);
         const pre = $('quoteTextPre');
         if (pre) pre.textContent = (QUOTE_RES && QUOTE_RES.text) ? QUOTE_RES.text : '';
+        quoteRefreshShort_(quoteSellHasError_());
       }
       if ((!QUOTE_BUYER || QUOTE_IS_CUSTOM) && (QUOTE_CFM_OPT || QUOTE_CFM_PREVIEW || QUOTE_CFM_SAVED_AT)) {
         quoteResetConfirm_(false);
@@ -7695,6 +7949,7 @@ function quoteOptions_(data, port, ymd) {
       }
       const copyBtn = $('quoteCopyBtn');
       if (copyBtn) copyBtn.disabled = !(QUOTE_RES && QUOTE_RES.text) || st.hasErr;
+      quoteRefreshShort_(st.hasErr);
       const saveBtn = $('quoteCfmSaveBtn');
       if (saveBtn) saveBtn.disabled = QUOTE_CFM_SAVING || Boolean(QUOTE_CFM_SAVED_AT) || st.hasErr || st.stale;
     }
