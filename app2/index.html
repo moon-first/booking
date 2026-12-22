@@ -6629,7 +6629,7 @@ function quoteConfirmText_(data, opt) {
       let resHtml = '';
       if (QUOTE_CFM_RES && QUOTE_CFM_RES.ok) {
         if (QUOTE_CFM_RES.dup) {
-          resHtml = '<div class="qt-cfm-res">이미 저장된 확정이에요 (부킹방에 다시 올리지 않음)</div>';
+          resHtml = '<div class="qt-cfm-res">이미 저장된 확정이에요 (단톡방에 다시 올리지 않음)</div>';
         } else if (QUOTE_CFM_RES.tgError) {
           resHtml = '<div class="qt-cfm-res info-err">' + esc_(QUOTE_CFM_RES.tgError) + '</div>';
         } else if (QUOTE_CFM_RES.bookError) {
@@ -6638,7 +6638,7 @@ function quoteConfirmText_(data, opt) {
           resHtml = '<div class="qt-cfm-res ok">✓ 부킹 변경됨</div>';
         } else if (QUOTE_CFM_RES.posted) {
           const cnt = Array.isArray(QUOTE_CFM_RES.bookIds) ? QUOTE_CFM_RES.bookIds.length : 0;
-          resHtml = '<div class="qt-cfm-res ok">✓ 부킹방에 올림 · 예비 부킹 ' + esc_(cnt) + '건</div>';
+          resHtml = '<div class="qt-cfm-res ok">✓ 단톡방에 올림 · 예비 부킹 ' + esc_(cnt) + '건</div>';
         }
       }
 
@@ -6646,7 +6646,7 @@ function quoteConfirmText_(data, opt) {
         '<div class="qt-cfm-prev">' +
           '<div class="qt-cfm-hd"><span>' + esc_((isChg || wasChanged) ? '변경 문자 미리보기' : '확정 문자 미리보기') + '</span></div>' +
           '<pre class="qt-pre" id="quoteCfmPre">' + esc_(QUOTE_CFM_PREVIEW.text) + '</pre>' +
-          '<div class="qt-cfm-note">저장하면 부킹방에도 올라가요</div>' +
+          '<div class="qt-cfm-note">저장하면 부킹 단톡방에도 올라가요</div>' +
           '<div class="qt-act-btns">' +
             '<button type="button" class="' + saveCls + '" id="quoteCfmSaveBtn"' + (saveDis ? ' disabled' : '') + '>' + esc_(saveLabel) + '</button>' +
             '<button type="button" class="ms-btn qt-act-btn" id="quoteCfmCancelBtn"' + (QUOTE_CFM_SAVING ? ' disabled' : '') + '>취소</button>' +
@@ -7374,14 +7374,14 @@ function quoteConfirmText_(data, opt) {
             return;
           }
           if (res.dup) {
-            notify_('이미 저장된 확정이에요 (부킹방에 다시 올리지 않음)');
+            notify_('이미 저장된 확정이에요 (단톡방에 다시 올리지 않음)');
           } else if (res.tgError) {
             notify_(String(res.tgError));
           } else if (res.bookError) {
             notify_(String(res.bookError));
           } else if (res.posted) {
             const cnt = Array.isArray(res.bookIds) ? res.bookIds.length : 0;
-            notify_('✓ 부킹방에 올림 · 예비 부킹 ' + cnt + '건');
+            notify_('✓ 단톡방에 올림 · 예비 부킹 ' + cnt + '건');
           } else {
             notify_('확정 저장했어요');
           }
