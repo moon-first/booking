@@ -559,6 +559,7 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
 .qt-opt-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .qt-opt-tag{font-size:12px;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--bg);color:var(--sub);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qt-opt-tag.qt-tag-amb{background:var(--abg);color:var(--amb)}
+.qt-opt-tag.qt-tag-blue{background:var(--bbg);color:var(--blue)}
 .qt-opt-tag.ai{background:var(--gbg);color:var(--grn)}
 .qt-opt-cost{font-size:12px;font-weight:700;color:var(--amb);white-space:nowrap;font-variant-numeric:tabular-nums}
 .qt-cfm-prev{margin-top:12px;padding-top:12px;border-top:1px solid var(--ln)}
@@ -1325,6 +1326,7 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
 (function () {
   function quoteEffRates_(data, portLower, dtYmd) {
   const STALE_DAYS = 31;
+  const SOON_DAYS = 31;
   function s_(v) {
     return v == null ? '' : String(v).trim();
   }
@@ -1340,6 +1342,15 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
   const out = [];
   const hasValid = Object.create(null);
   const past = Object.create(null);
+  const soon = [];
+  const dtNo = dayNo_(dtYmd);
+  const spList = Array.isArray(d.specials) ? d.specials : [];
+  function spCovers_(car, ymd) {
+    return spList.some(function (p) {
+      return p && s_(p.carrier).toLowerCase() === car && s_(p.port).toLowerCase() === portLower &&
+        typeof p.sell === 'number' && isFinite(p.sell) && s_(p.to) >= ymd && (!s_(p.from) || s_(p.from) <= ymd);
+    });
+  }
 
   for (let i = 0; i < list.length; i++) {
     const r = list[i];
@@ -1347,7 +1358,15 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
     if (typeof r.sell !== 'number' || !isFinite(r.sell)) continue;
     const end = s_(r.to);
     const st = s_(r.from);
-    if (!end || (st && st > dtYmd)) continue;
+    if (!end) continue;
+    if (st && st > dtYmd) {
+      const stNo = dayNo_(st);
+      if (dtNo !== null && stNo !== null && stNo - dtNo <= SOON_DAYS && end >= st &&
+          !spCovers_(s_(r.carrier).toLowerCase(), st)) {
+        soon.push(Object.assign({}, r, { soonFrom: st }));
+      }
+      continue;
+    }
     const k = key_(r);
     if (end >= dtYmd) {
       hasValid[k] = true;
@@ -1368,7 +1387,6 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
     if (!block[k] || s_(r.to) > block[k]) block[k] = s_(r.to);
   }
 
-  const dtNo = dayNo_(dtYmd);
   const keys = Object.keys(past);
   for (let i = 0; i < keys.length; i++) {
     const k = keys[i];
@@ -1379,7 +1397,7 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
     if (dtNo === null || endNo === null || dtNo - endNo > STALE_DAYS) continue;
     for (let j = 0; j < p.rows.length; j++) out.push(Object.assign({}, p.rows[j], { stale: true }));
   }
-  return out;
+  return out.concat(soon);
 }
 function quoteCalc_(data, port, ymd, carrier, to, sellOvr) {
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1437,6 +1455,7 @@ function quoteCalc_(data, port, ymd, carrier, to, sellOvr) {
   const portLower = portName.toLowerCase();
 
   // 1) 특가 표 (선사별 그룹, 결제지 병기, 최저 셀링가·최소 시작/종료일)
+  const soonOk = (d.soonOk && typeof d.soonOk === 'object') ? d.soonOk : {}; // 직접 고른 '곧 시작할 운임' (선사 → {fwd, from})
   const spList = Array.isArray(d.specials) ? d.specials : [];
   const spOrder = [];
   const spByCar = Object.create(null);
@@ -1459,6 +1478,7 @@ function quoteCalc_(data, port, ymd, carrier, to, sellOvr) {
     if (fcarLower && spCar.toLowerCase() !== fcarLower) continue;
 
     const ck = spCar.toLowerCase();
+    if (soonOk[ck]) continue; // 곧 시작할 운임을 고른 선사는 그 줄만
     if (!spByCar[ck]) {
       spByCar[ck] = { carrier: spCar, rows: [] };
       spOrder.push(ck);
@@ -1522,6 +1542,9 @@ function quoteCalc_(data, port, ymd, carrier, to, sellOvr) {
     const ck = sCar.toLowerCase();
     if (fcarLower && ck !== fcarLower) continue;
     if (spByCar[ck]) continue;
+    const soonFrom = s_(r.soonFrom);
+    const so = soonOk[ck];
+    if (so ? (soonFrom !== so.from || s_(r.fwd).toLowerCase() !== so.fwd) : soonFrom) continue;
     const isStale = r.stale === true;
     if (isStale && staleOk[ck] !== s_(r.fwd).toLowerCase()) continue;
 
@@ -1543,7 +1566,8 @@ function quoteCalc_(data, port, ymd, carrier, to, sellOvr) {
       to: sEnd,
       allIn: isAll,
       cert: isCert,
-      stale: isStale
+      stale: isStale,
+      soonFrom: soonFrom
     });
   }
 
@@ -1563,7 +1587,8 @@ function quoteCalc_(data, port, ymd, carrier, to, sellOvr) {
       special: false,
       allIn: c.allIn,
       cert: c.cert,
-      stale: c.stale
+      stale: c.stale,
+      soonFrom: c.soonFrom
     });
   }
   fwTbl.sort(function (a, b) {
@@ -1702,6 +1727,7 @@ function quoteCalc_(data, port, ymd, carrier, to, sellOvr) {
       to: tbl[i].to
     };
     if (tbl[i].stale) outRow.stale = true;
+    if (tbl[i].soonFrom) outRow.soonFrom = tbl[i].soonFrom;
     outRows.push(outRow);
   }
 
@@ -1810,10 +1836,11 @@ function quoteOptions_(data, port, ymd) {
     const sSt = s_(r.from);
 
     const ck = sCar.toLowerCase();
-    if (spByCar[ck]) continue;
+    const soonFrom = s_(r.soonFrom);
+    if (spByCar[ck] && !soonFrom) continue;
 
     const sFwd = s_(r.fwd);
-    const fk = ck + '\u0000' + sFwd.toLowerCase();
+    const fk = ck + '\u0000' + sFwd.toLowerCase() + '\u0000' + soonFrom; // 곧 시작할 운임은 시작일마다 따로
     const prev = fwBest[fk];
     if (prev && sell >= prev.sell) continue;
 
@@ -1841,6 +1868,7 @@ function quoteOptions_(data, port, ymd) {
       special: false
     };
     if (r.stale === true) fwBest[fk].stale = true;
+    if (soonFrom) fwBest[fk].soonFrom = soonFrom;
   }
 
   const out = [];
@@ -1855,7 +1883,10 @@ function quoteOptions_(data, port, ymd) {
     if (ca !== cb) return ca < cb ? -1 : 1;
     const fa = a.fwd.toLowerCase();
     const fb = b.fwd.toLowerCase();
-    return fa < fb ? -1 : (fa > fb ? 1 : 0);
+    if (fa !== fb) return fa < fb ? -1 : 1;
+    const sa = a.soonFrom || '';
+    const sb = b.soonFrom || '';
+    return sa < sb ? -1 : (sa > sb ? 1 : 0);
   });
 
   return out;
@@ -1892,6 +1923,7 @@ function quoteConfirmText_(data, opt) {
   const reqCar = s_(o.carrier);
   const reqFwd = s_(o.fwd);
   const reqPay = s_(o.pay);
+  const reqSoon = s_(o.soonFrom);
   const rawQty = (o.qty === '' || o.qty === null || o.qty === undefined || typeof o.qty === 'boolean') ? NaN : Number(o.qty);
   const qty = (isFinite(rawQty) && Math.floor(rawQty) === rawQty && rawQty >= 1 && rawQty <= 5) ? rawQty : 1;
   const chg = (o.change && typeof o.change === 'object') ? o.change : null;
@@ -1929,7 +1961,7 @@ function quoteConfirmText_(data, opt) {
   for (let i = 0; i < opts.length; i++) {
     const r = opts[i];
     if (s_(r.carrier).toLowerCase() === carKey && s_(r.fwd).toLowerCase() === fwdKey &&
-        s_(r.pay).toLowerCase() === reqPay.toLowerCase()) {
+        s_(r.pay).toLowerCase() === reqPay.toLowerCase() && s_(r.soonFrom) === reqSoon) {
       picked = r;
       break;
     }
@@ -5987,12 +6019,14 @@ function quoteConfirmText_(data, opt) {
     if (!pick || !Array.isArray(opts)) return null;
     const pf = String(pick.fwd || '').trim().toLowerCase();
     const pp = String(pick.pay || '').trim().toLowerCase();
+    const ps = String(pick.soonFrom || '');
     for (let i = 0; i < opts.length; i++) {
       const o = opts[i];
       if (!o) continue;
       if (String(o.carrier || '').trim().toLowerCase() === ck &&
           String(o.fwd || '').trim().toLowerCase() === pf &&
-          String(o.pay || '').trim().toLowerCase() === pp) {
+          String(o.pay || '').trim().toLowerCase() === pp &&
+          String(o.soonFrom || '') === ps) {
         return o;
       }
     }
@@ -6003,6 +6037,17 @@ function quoteConfirmText_(data, opt) {
   function quoteStaleLabel_(o) {
     const m = String((o && o.to) || '').match(/^\d{4}-(\d{2})-(\d{2})$/);
     return m ? (Number(m[1]) + '/' + Number(m[2]) + '까지 운임') : '기한 지난 운임';
+  }
+
+  /** 곧 시작할 운임 표시 (예: 1/1부터 운임) */
+  function quoteSoonLabel_(o) {
+    const m = String((o && o.soonFrom) || '').match(/^\d{4}-(\d{2})-(\d{2})$/);
+    return m ? (Number(m[1]) + '/' + Number(m[2]) + '부터 운임') : '곧 시작할 운임';
+  }
+
+  /** 안 골라도 문구에 들어갈 수 있는 운임인지 (기한 지난·곧 시작할 운임은 직접 골라야 함) */
+  function quoteIsLive_(o) {
+    return !o.stale && !o.soonFrom;
   }
 
   function quotePickData_(data, port, ymd) {
@@ -6016,6 +6061,7 @@ function quoteConfirmText_(data, opt) {
     let hasRateFilter = false;
     let hasSpFilter = false;
     const staleOk = Object.create(null); // 직접 고른 '기한 지난 운임' (선사 → 포워딩)
+    const soonOk = Object.create(null); // 직접 고른 '곧 시작할 운임' (선사 → 포워딩·시작일)
 
     for (let i = 0; i < keys.length; i++) {
       const ck = keys[i];
@@ -6029,12 +6075,13 @@ function quoteConfirmText_(data, opt) {
         ratePick[ck] = String(pick.fwd || '').trim().toLowerCase();
         hasRateFilter = true;
         if (matched.stale) staleOk[ck] = ratePick[ck];
+        if (matched.soonFrom) soonOk[ck] = { fwd: ratePick[ck], from: matched.soonFrom };
       }
     }
 
     if (!hasRateFilter && !hasSpFilter) return data;
 
-    const copy = Object.assign({}, data, { staleOk: staleOk });
+    const copy = Object.assign({}, data, { staleOk: staleOk, soonOk: soonOk });
     if (hasRateFilter && Array.isArray(data.rates)) {
       copy.rates = data.rates.filter(function (r) {
         if (!r) return false;
@@ -6105,8 +6152,8 @@ function quoteConfirmText_(data, opt) {
       const matched = quoteFindPickedOpt_(carOpts, cl, pick);
       if (matched) return matched;
     }
-    // 안 골랐으면 유효한 운임만 (기한 지난 운임은 자동으로 안 고름)
-    const liveOpts = carOpts.filter(function (o) { return !o.stale; });
+    // 안 골랐으면 유효한 운임만 (기한 지난·곧 시작할 운임은 자동으로 안 고름)
+    const liveOpts = carOpts.filter(quoteIsLive_);
     let minSell = Infinity;
     for (let i = 0; i < liveOpts.length; i++) {
       if (liveOpts[i].sell < minSell) minSell = liveOpts[i].sell;
@@ -6128,7 +6175,8 @@ function quoteConfirmText_(data, opt) {
     return [
       String(o.carrier || '').trim().toLowerCase(),
       String(o.fwd || '').trim().toLowerCase(),
-      String(o.pay || '').trim().toLowerCase()
+      String(o.pay || '').trim().toLowerCase(),
+      String(o.soonFrom || '')
     ].join('\u0000');
   }
 
@@ -6386,13 +6434,14 @@ function quoteConfirmText_(data, opt) {
     for (let i = 0; i < opts.length; i++) {
       const o = opts[i];
       const ck = String(o.carrier || '').trim().toLowerCase();
-      if (!o.stale && (carMinSell[ck] === undefined || o.sell < carMinSell[ck])) {
+      if (quoteIsLive_(o) && (carMinSell[ck] === undefined || o.sell < carMinSell[ck])) {
         carMinSell[ck] = o.sell;
       }
       const pick = QUOTE_PICK[ck];
       if (pick &&
           String(o.fwd || '').trim().toLowerCase() === String(pick.fwd || '').trim().toLowerCase() &&
-          String(o.pay || '').trim().toLowerCase() === String(pick.pay || '').trim().toLowerCase()) {
+          String(o.pay || '').trim().toLowerCase() === String(pick.pay || '').trim().toLowerCase() &&
+          String(o.soonFrom || '') === String(pick.soonFrom || '')) {
         pickedOptByCar[ck] = o;
       }
     }
@@ -6400,7 +6449,7 @@ function quoteConfirmText_(data, opt) {
       const ck = String(o.carrier || '').trim().toLowerCase();
       const hasPick = Boolean(pickedOptByCar[ck]);
       const isPicked = hasPick && pickedOptByCar[ck] === o;
-      const isRef = hasPick ? isPicked : (!o.stale && o.sell === carMinSell[ck]);
+      const isRef = hasPick ? isPicked : (quoteIsLive_(o) && o.sell === carMinSell[ck]);
       if (cl) {
         if (ck === cl) return isRef ? 0 : 1;
         if (isPicked) return 2;
@@ -6454,14 +6503,9 @@ function quoteConfirmText_(data, opt) {
         const ck = String(o.carrier || '').trim().toLowerCase();
         const hasPick = Boolean(pickedOptByCar[ck]);
         const isPicked = hasPick && pickedOptByCar[ck] === o;
-        const isReflected = hasPick ? isPicked : (!o.stale && o.sell === carMinSell[ck]);
+        const isReflected = hasPick ? isPicked : (quoteIsLive_(o) && o.sell === carMinSell[ck]);
         const isInQuote = isReflected && (!cl || ck === cl);
-        const isSel = Boolean(
-          QUOTE_CFM_OPT &&
-          QUOTE_CFM_OPT.carrier.toLowerCase() === ck &&
-          String(QUOTE_CFM_OPT.fwd || '').toLowerCase() === String(o.fwd || '').toLowerCase() &&
-          String(QUOTE_CFM_OPT.pay || '').toLowerCase() === String(o.pay || '').toLowerCase()
-        );
+        const isSel = Boolean(QUOTE_CFM_OPT && quoteSellKey_(QUOTE_CFM_OPT) === quoteSellKey_(o));
         const isPreSel = !QUOTE_CFM_OPT && isInQuote;
         const mid = o.special
           ? ((o.fwd ? o.fwd + ' · ' : '') + '특가' + (o.pay ? (' (' + o.pay + ')') : ''))
@@ -6471,6 +6515,7 @@ function quoteConfirmText_(data, opt) {
         if (isPicked) tags.push('<span class="qt-pick-tag">✓ 선택</span>');
         if (isInQuote && !isPicked) tags.push('<span class="qt-best-tag">문구에 들어감</span>');
         if (o.stale) tags.push('<span class="qt-opt-tag qt-tag-amb">' + esc_(quoteStaleLabel_(o)) + '</span>');
+        if (o.soonFrom) tags.push('<span class="qt-opt-tag qt-tag-blue">' + esc_(quoteSoonLabel_(o)) + '</span>');
         if (o.special) {
           tags.push('<span class="qt-opt-tag qt-tag-amb">' + esc_('특가' + (o.pay ? (' · ' + o.pay) : '')) + '</span>');
         }
@@ -6694,10 +6739,10 @@ function quoteConfirmText_(data, opt) {
       const ck = String(rows[i].carrier || '').toLowerCase();
       if (carRank[ck] === undefined) carRank[ck] = i;
     }
-    const carMinSell = Object.create(null); // 유효한 운임만 (기한 지난 운임만 있는 선사는 값 없음 → 맨 뒤)
+    const carMinSell = Object.create(null); // 유효한 운임만 (기한 지난·곧 시작할 운임만 있는 선사는 값 없음 → 맨 뒤)
     for (let i = 0; i < tblOpts.length; i++) {
       const ck = String(tblOpts[i].carrier || '').toLowerCase();
-      if (!tblOpts[i].stale && (carMinSell[ck] === undefined || tblOpts[i].sell < carMinSell[ck])) {
+      if (quoteIsLive_(tblOpts[i]) && (carMinSell[ck] === undefined || tblOpts[i].sell < carMinSell[ck])) {
         carMinSell[ck] = tblOpts[i].sell;
       }
     }
@@ -6715,7 +6760,7 @@ function quoteConfirmText_(data, opt) {
         if (ma !== mb) return ma - mb;
         return ca < cb ? -1 : 1;
       }
-      if (Boolean(a.stale) !== Boolean(b.stale)) return a.stale ? 1 : -1;
+      if (quoteIsLive_(a) !== quoteIsLive_(b)) return quoteIsLive_(a) ? -1 : 1;
       if (a.sell !== b.sell) return a.sell - b.sell;
       const fa = String(a.fwd || '').toLowerCase();
       const fb = String(b.fwd || '').toLowerCase();
@@ -6734,7 +6779,8 @@ function quoteConfirmText_(data, opt) {
       const pick = QUOTE_PICK[ck];
       if (!pick) continue;
       if (String(o.fwd || '').trim().toLowerCase() === String(pick.fwd || '').trim().toLowerCase() &&
-          String(o.pay || '').trim().toLowerCase() === String(pick.pay || '').trim().toLowerCase()) {
+          String(o.pay || '').trim().toLowerCase() === String(pick.pay || '').trim().toLowerCase() &&
+          String(o.soonFrom || '') === String(pick.soonFrom || '')) {
         pickedOptByCar[ck] = o;
         const pFwdTxt = o.special
           ? ((o.fwd ? o.fwd + ' · ' : '') + '특가' + (o.pay ? (' (' + o.pay + ')') : ''))
@@ -6747,7 +6793,8 @@ function quoteConfirmText_(data, opt) {
       const pick = QUOTE_PICK[String(o.carrier || '').trim().toLowerCase()];
       if (!pick) continue;
       if (String(o.fwd || '').trim().toLowerCase() === String(pick.fwd || '').trim().toLowerCase() &&
-          String(o.pay || '').trim().toLowerCase() === String(pick.pay || '').trim().toLowerCase()) {
+          String(o.pay || '').trim().toLowerCase() === String(pick.pay || '').trim().toLowerCase() &&
+          String(o.soonFrom || '') === String(pick.soonFrom || '')) {
         const pFwdTxt = o.special ? ((o.fwd ? o.fwd + ' · ' : '') + '특가' + (o.pay ? (' (' + o.pay + ')') : '')) : (o.fwd || '-');
         pickSummary.push(o.carrier + ' → ' + pFwdTxt + ' ' + infoComma_(o.sell));
       }
@@ -6774,10 +6821,11 @@ function quoteConfirmText_(data, opt) {
         const fwdTxt = o.fwd || '-'; // 특가도 포워딩 칸은 포워딩만 (특가·결제지는 표시 칸)
         const pickBadge = isPicked ? ' <span class="qt-pick-tag">✓ 선택</span>' : '';
         // 고르면 ✓ 선택만, 안 고르면 선사별 최저가 줄에 '문구에 들어감'
-        const bestBadge = (!hasPick && !o.stale && o.sell === carMinSell[ck]) ? ' <span class="qt-best-tag">문구에 들어감</span>' : '';
+        const bestBadge = (!hasPick && quoteIsLive_(o) && o.sell === carMinSell[ck]) ? ' <span class="qt-best-tag">문구에 들어감</span>' : '';
         const period = o.from ? (o.from + ' ~ ' + o.to) : ('~ ' + o.to);
         const marks = [];
         if (o.stale) marks.push('<span class="qt-opt-tag qt-tag-amb">' + esc_(quoteStaleLabel_(o)) + '</span>');
+        if (o.soonFrom) marks.push('<span class="qt-opt-tag qt-tag-blue">' + esc_(quoteSoonLabel_(o)) + '</span>');
         if (o.special) marks.push('<span class="qt-opt-tag qt-tag-amb">' + esc_('특가' + (o.pay ? (' · ' + o.pay + ' 결제') : '')) + '</span>');
         if (o.allIn) marks.push('<span class="qt-opt-tag ai">All-in</span>');
         if (o.cert) marks.push('<span class="qt-opt-tag">써티</span>');
@@ -6865,7 +6913,7 @@ function quoteConfirmText_(data, opt) {
       '<div class="card qt-card" id="quoteResCard">' +
         '<div class="qt-step"><span>④ 견적 문구' + sellBadgeHtml + '</span><span class="ms-at">' + esc_(ymd) + '</span></div>' +
         '<pre class="qt-pre" id="quoteTextPre">' + esc_(txt) + '</pre>' +
-        ((!rows.length && tblOpts.length) ? '<div class="ms-note qt-req-note warn">기한 지난 운임만 있어요. 위 확인 표에서 줄을 누르면 문구가 만들어져요</div>' : '') +
+        ((!rows.length && tblOpts.length) ? '<div class="ms-note qt-req-note warn">작업일에 딱 맞는 운임이 없어요. 위 확인 표에서 줄을 누르면 문구가 만들어져요</div>' : '') +
         sellHtml +
         '<div class="qt-act-btns">' +
           '<button type="button" class="ms-btn info-primary qt-act-btn" id="quoteCopyBtn"' + ((txt && !sellState.hasErr) ? '' : ' disabled') + '>복사</button>' +
@@ -7043,6 +7091,7 @@ function quoteConfirmText_(data, opt) {
       carrier: target.carrier,
       fwd: target.fwd,
       pay: target.pay,
+      soonFrom: target.soonFrom,
       qty: 1
     };
     const ovr = quoteActiveSellOvr_(target);
@@ -7090,7 +7139,7 @@ function quoteConfirmText_(data, opt) {
   function quoteLoadConfirmPreview_(opt) {
     if (!opt || !QUOTE_PORT) return;
     if (QUOTE_CFM_SAVING) return; // 저장 중에는 조합을 바꾸지 않음
-    const nextOpt = { carrier: String(opt.carrier || ''), fwd: String(opt.fwd || ''), pay: String(opt.pay || '') };
+    const nextOpt = { carrier: String(opt.carrier || ''), fwd: String(opt.fwd || ''), pay: String(opt.pay || ''), soonFrom: String(opt.soonFrom || '') };
     const nextKey = quoteSellKey_(nextOpt);
     const prevKey = quoteSellKey_(quoteSellTarget_());
     if (nextKey !== prevKey) {
@@ -7099,7 +7148,7 @@ function quoteConfirmText_(data, opt) {
     QUOTE_CFM_OPT = nextOpt;
     // 확정 조합 = 견적 문구에 반영된 조합 (어긋나지 않게 확인 표 선택도 같이 바꿈)
     QUOTE_PICK = Object.create(null);
-    QUOTE_PICK[QUOTE_CFM_OPT.carrier.trim().toLowerCase()] = { fwd: QUOTE_CFM_OPT.fwd.trim(), pay: QUOTE_CFM_OPT.pay.trim(), car: QUOTE_CFM_OPT.carrier.trim() };
+    QUOTE_PICK[QUOTE_CFM_OPT.carrier.trim().toLowerCase()] = { fwd: QUOTE_CFM_OPT.fwd.trim(), pay: QUOTE_CFM_OPT.pay.trim(), car: QUOTE_CFM_OPT.carrier.trim(), soonFrom: QUOTE_CFM_OPT.soonFrom };
     if (QUOTE_CARRIER && QUOTE_CARRIER.toLowerCase() !== QUOTE_CFM_OPT.carrier.trim().toLowerCase()) {
       QUOTE_CARRIER = QUOTE_CFM_OPT.carrier.trim(); // 선사 칩도 확정 선사로 (견적 문구 = 확정 조합)
     }
@@ -7124,6 +7173,7 @@ function quoteConfirmText_(data, opt) {
       carrier: QUOTE_CFM_OPT.carrier,
       fwd: QUOTE_CFM_OPT.fwd,
       pay: QUOTE_CFM_OPT.pay,
+      soonFrom: QUOTE_CFM_OPT.soonFrom || '',
       qty: QUOTE_CHANGE ? 1 : QUOTE_CFM_QTY
     };
     if (QUOTE_CHANGE && QUOTE_CHANGE.id) {
@@ -7211,6 +7261,7 @@ function quoteConfirmText_(data, opt) {
       carrier: QUOTE_CFM_OPT.carrier,
       fwd: QUOTE_CFM_OPT.fwd,
       pay: QUOTE_CFM_OPT.pay,
+      soonFrom: QUOTE_CFM_OPT.soonFrom || '',
       qty: QUOTE_CHANGE ? 1 : QUOTE_CFM_QTY
     };
     if (QUOTE_CHANGE && QUOTE_CHANGE.id) {
@@ -8032,15 +8083,17 @@ function quoteConfirmText_(data, opt) {
         const ck = String(opt.carrier || '').trim().toLowerCase();
         const optFwd = String(opt.fwd || '').trim();
         const optPay = String(opt.pay || '').trim();
+        const optSoon = String(opt.soonFrom || '');
         const cur = QUOTE_PICK[ck];
         const isSame = Boolean(
           cur &&
           String(cur.fwd || '').trim().toLowerCase() === optFwd.toLowerCase() &&
-          String(cur.pay || '').trim().toLowerCase() === optPay.toLowerCase()
+          String(cur.pay || '').trim().toLowerCase() === optPay.toLowerCase() &&
+          String(cur.soonFrom || '') === optSoon
         );
         QUOTE_PICK = Object.create(null); // 한 번에 한 조합만 (견적 문구 = 고른 조합)
         if (!isSame) {
-          QUOTE_PICK[ck] = { fwd: optFwd, pay: optPay, car: String(opt.carrier || '').trim() };
+          QUOTE_PICK[ck] = { fwd: optFwd, pay: optPay, car: String(opt.carrier || '').trim(), soonFrom: optSoon };
           if (quoteSellKey_(opt) !== prevKey) {
             quoteClearSellOvr_();
           }
@@ -8049,7 +8102,8 @@ function quoteConfirmText_(data, opt) {
           const same = !isSame &&
             String(QUOTE_CFM_OPT.carrier || '').trim().toLowerCase() === ck &&
             String(QUOTE_CFM_OPT.fwd || '').trim().toLowerCase() === optFwd.toLowerCase() &&
-            String(QUOTE_CFM_OPT.pay || '').trim().toLowerCase() === optPay.toLowerCase();
+            String(QUOTE_CFM_OPT.pay || '').trim().toLowerCase() === optPay.toLowerCase() &&
+            String(QUOTE_CFM_OPT.soonFrom || '') === optSoon;
           if (!same) quoteResetConfirm_(false); // 고른 조합과 다른 확정 미리보기가 남지 않게
         }
         quoteHideCopyBox_();
@@ -8121,7 +8175,8 @@ function quoteConfirmText_(data, opt) {
         QUOTE_PICK[ck] = {
           fwd: String(target.fwd || '').trim(),
           pay: String(target.pay || '').trim(),
-          car: String(target.carrier || '').trim()
+          car: String(target.carrier || '').trim(),
+          soonFrom: String(target.soonFrom || '')
         };
       }
       QUOTE_SELL_RAW = raw;
