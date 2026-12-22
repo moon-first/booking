@@ -279,6 +279,15 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
 .recent em{font-style:normal;font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--bg);color:var(--sub);white-space:nowrap;max-width:40%;overflow:hidden;text-overflow:ellipsis;flex:none}
 .recent-body{flex:1;min-width:0;word-break:break-word}
 .recent-meta{font-size:12px;color:var(--sub);margin-top:2px}
+.recent-item.sg-done .recent-body>div:first-child{color:var(--sub)}
+.sg-memo{font-size:12.5px;color:var(--sub);margin-top:4px}
+.sg-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.sg-acts button{min-height:36px;padding:6px 12px;border-radius:9px;background:var(--bg);color:var(--ink);font-size:13px;font-weight:700}
+.sg-acts button.p{background:var(--blue);color:var(--pn)}
+.sg-acts button.d{background:none;color:var(--sub);margin-left:auto}
+.sg-acts button:disabled{opacity:.5}
+.sg-acts span{font-size:13px;font-weight:700}
+.sg-acts input{flex:1 1 160px;min-width:0;height:40px;border:1px solid var(--ln);border-radius:9px;padding:0 10px;background:var(--bg);color:var(--ink);font-size:16px}
 
 /* 통합 현황 / 목록 모달 */
 .st-sec{margin-top:12px}
@@ -638,6 +647,9 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
   input,select,textarea,.find-sel select,.ms-edit input,.ms-fbar input,.info-sel,.info-log-f input,.info-log-f select,.info-log-f textarea{font-size:16px}
 }
 </style>
+<script>(function(){try{ // 부킹 보드 ✕로 왔고 원래 통합 앱 탭이 살아 있으면, 보드 탭을 닫고 그 탭으로 돌아감
+  if(/[?&]from=board(&|$)/.test(location.search)&&window.top===window&&window.name==='fsBooking'&&window.opener&&!window.opener.closed&&window.opener.location.pathname===location.pathname){window.opener.focus();window.close();}
+}catch(e){}})();</script>
 <script>(function(){try{var t=localStorage.getItem('fsTheme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -1238,7 +1250,7 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
   <div class="ms-box">
     <div class="ms-head">
       <div class="ms-title">
-        <b>견적</b>
+        <b>부킹 견적</b>
         <span class="ms-at" id="quoteAt"></span>
       </div>
       <div class="ms-acts">
@@ -2106,6 +2118,7 @@ function quoteConfirmText_(data, opt) {
   const VIEW_CACHE_MAX_ = 30;
   let SG_KIND = '새 기능';
   let SG_BUSY = false;
+  let SG_OPEN = null;   // 펼친 제안 { id, mode: 'del' | 'memo' }
   let searchTimer = null;
   let searchSeq = 0;
   let toastTimer = null;
@@ -2656,7 +2669,7 @@ function quoteConfirmText_(data, opt) {
 
   function renderNav_() {
     const nav = HOME.nav || [];
-    const sugCnt = (HOME.suggest || []).length;
+    const sugCnt = suggestOpenCnt_(HOME.suggest);
     const hereNav = nav.filter(function (item) { return item.where !== 'chajang'; });
     const cjNav = nav.filter(function (item) { return item.where === 'chajang'; });
     const cjFolded = getCjFold_();
@@ -2718,7 +2731,7 @@ function quoteConfirmText_(data, opt) {
 
     allHtml +=
       '<div class="cap">기타</div>' +
-      '<button type="button" data-open-sug="1">' + ICONS.sug + '<span>통합 앱 제안 (' + esc_(sugCnt) + ')</span></button>' +
+      '<button type="button" data-open-sug="1">' + ICONS.sug + '<span>통합 앱 제안 (<span id="sugAllCnt">' + esc_(sugCnt) + '</span>)</span></button>' +
       '<button type="button" data-open-me="1"><span>내 정보: ' + esc_(HOME.me.name) + ' (' + esc_(HOME.me.role) + ')</span></button>';
 
     $('sideNav').innerHTML = sideHtml;
@@ -2772,20 +2785,82 @@ function quoteConfirmText_(data, opt) {
     renderSuggestList_(HOME.suggest || []);
   }
 
+  function suggestIsDone_(s) { return s.state === '완료' || s.state === '반려'; }
+  function suggestOpenCnt_(list) { return (list || []).filter(function (s) { return !suggestIsDone_(s); }).length; }
+  function suggestId_(s) { return s.row + '|' + s.atKey; }
+
+  /** 제안 한 줄 아래 처리 버튼 (관리자만, 서버가 row를 준 줄만) */
+  function suggestActsHtml_(s, i) {
+    if (!HOME || !HOME.me || HOME.me.role !== 'admin' || !s.row) return '';
+    const b = function (act, label, cls) {
+      return '<button type="button" class="' + (cls || '') + '" data-sg-act="' + act + '" data-sg-i="' + i + '">' + label + '</button>';
+    };
+    const mode = (SG_OPEN && SG_OPEN.id === suggestId_(s)) ? SG_OPEN.mode : '';
+    if (mode === 'del') {
+      return '<div class="sg-acts"><span>시트에서 지울까요?</span>' + b('cancel', '취소') + b('삭제', '삭제', 'p') + '</div>';
+    }
+    if (mode === 'memo') {
+      return '<div class="sg-acts"><input type="text" id="sgMemo" maxlength="300" aria-label="반려 이유" placeholder="반려 이유 (직원에게 보여요)" value="' + esc_(s.memo || '') + '">' +
+        b('cancel', '취소') + b('메모', '저장', 'p') + '</div>';
+    }
+    const main = suggestIsDone_(s)
+      ? b('접수', '되돌리기') + (s.state === '반려' ? b('memo', s.memo ? '이유 고치기' : '이유 적기') : '')
+      : b('완료', '완료') + b('반려', '반려');
+    return '<div class="sg-acts">' + main + b('del', '삭제', 'd') + '</div>';
+  }
+
+  function runSuggestAct_(act, i) {
+    if (SG_BUSY || !HOME) return;
+    const s = (HOME.suggest || [])[i];
+    if (!s) return;
+    if (act === 'cancel' || act === 'del' || act === 'memo') {
+      SG_OPEN = act === 'cancel' ? null : { id: suggestId_(s), mode: act };
+      renderSuggestList_(HOME.suggest);
+      const inp = $('sgMemo');
+      if (inp) inp.focus();
+      return;
+    }
+    const memo = act === '메모' ? $('sgMemo').value.trim() : '';
+    SG_BUSY = true;
+    $('sgRecent').querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+    const end = function (msg, list) {
+      SG_BUSY = false;
+      if (Array.isArray(list)) HOME.suggest = list;
+      renderSuggestList_(HOME.suggest || []);
+      notify_(msg);
+    };
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (!res || res.denied) { end('제안을 처리할 권한이 없습니다.'); return; }
+        SG_OPEN = null;
+        if (res.error) { end(res.error, res.suggest); return; }
+        end(act === '삭제' ? '제안을 지웠어요.' : act === '메모' ? '반려 이유를 저장했어요.' : act === '접수' ? '접수로 되돌렸어요.' : act + ' 처리했어요.', res.suggest);
+      })
+      .withFailureHandler(function (err) {
+        end('저장 오류: ' + (err && err.message ? err.message : err));
+      })
+      .appSuggestSet(KEY, { row: s.row, atKey: s.atKey, text: s.text }, act, memo);
+  }
+
   function renderSuggestList_(list) {
-    const cntEl = $('sugSideCnt');
-    if (cntEl) cntEl.textContent = String(list.length);
-    let html = '<b>최근 제안 (' + esc_(list.length) + ')</b>';
+    const openCnt = suggestOpenCnt_(list);
+    ['sugSideCnt', 'sugAllCnt'].forEach(function (id) {
+      const el = $(id);
+      if (el) el.textContent = String(openCnt);
+    });
+    let html = '<b>최근 제안 (접수 ' + esc_(openCnt) + ')</b>';
     if (!list.length) {
       html += '<div class="empty" style="padding:12px 0">등록된 제안이 없습니다.</div>';
     } else {
-      list.forEach(function (s) {
+      list.forEach(function (s, i) {
         html +=
-          '<div class="recent-item">' +
+          '<div class="recent-item' + (suggestIsDone_(s) ? ' sg-done' : '') + '">' +
             '<em>' + esc_(s.state || '접수') + '</em>' +
             '<div class="recent-body">' +
               '<div>' + esc_(s.text) + '</div>' +
               '<div class="recent-meta">' + esc_(s.kind) + ' · ' + esc_(s.name) + (s.at ? ' · ' + esc_(s.at) : '') + '</div>' +
+              (s.state === '반려' && s.memo ? '<div class="sg-memo">이유: ' + esc_(s.memo) + '</div>' : '') +
+              suggestActsHtml_(s, i) +
             '</div>' +
           '</div>';
       });
@@ -8447,6 +8522,10 @@ function quoteConfirmText_(data, opt) {
 
   $('sgConfirmNo').addEventListener('click', resetSuggestConfirm_);
   $('sgConfirmYes').addEventListener('click', submitSuggest_);
+  $('sgRecent').addEventListener('click', function (ev) {
+    const btn = ev.target.closest('[data-sg-act]');
+    if (btn) runSuggestAct_(btn.getAttribute('data-sg-act'), Number(btn.getAttribute('data-sg-i')));
+  });
 
   document.addEventListener('click', function (ev) {
     const closeId = ev.target.getAttribute && ev.target.getAttribute('data-close');
