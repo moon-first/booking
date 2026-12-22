@@ -6651,7 +6651,7 @@ function quoteConfirmText_(data, opt) {
         '<div class="qt-cfm-prev">' +
           '<div class="qt-cfm-hd"><span>' + esc_((isChg || wasChanged) ? '변경 문자 미리보기' : '확정 문자 미리보기') + '</span></div>' +
           '<pre class="qt-pre" id="quoteCfmPre">' + esc_(QUOTE_CFM_PREVIEW.text) + '</pre>' +
-          '<div class="qt-cfm-note">저장하면 부킹 단톡방에도 올라가요</div>' +
+          '<div class="qt-cfm-note">저장하면 부킹 단톡방에는 아래 짧은 문자로 올라가요</div>' +
           '<div class="qt-act-btns">' +
             '<button type="button" class="' + saveCls + '" id="quoteCfmSaveBtn"' + (saveDis ? ' disabled' : '') + '>' + esc_(saveLabel) + '</button>' +
             '<button type="button" class="ms-btn qt-act-btn" id="quoteCfmCancelBtn"' + (QUOTE_CFM_SAVING ? ' disabled' : '') + '>취소</button>' +
