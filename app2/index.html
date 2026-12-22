@@ -558,7 +558,7 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
 .qt-opt-title{font-size:14.5px;font-weight:700;color:var(--ink);word-break:break-word}
 .qt-opt-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .qt-opt-tag{font-size:12px;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--bg);color:var(--sub);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.qt-opt-tag.sp{background:var(--abg);color:var(--amb)}
+.qt-opt-tag.qt-tag-amb{background:var(--abg);color:var(--amb)}
 .qt-opt-tag.ai{background:var(--gbg);color:var(--grn)}
 .qt-opt-cost{font-size:12px;font-weight:700;color:var(--amb);white-space:nowrap;font-variant-numeric:tabular-nums}
 .qt-cfm-prev{margin-top:12px;padding-top:12px;border-top:1px solid var(--ln)}
@@ -1323,7 +1323,65 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
 
 <script>
 (function () {
-  function quoteCalc_(data, port, ymd, carrier, to, sellOvr) {
+  function quoteEffRates_(data, portLower, dtYmd) {
+  const STALE_DAYS = 31;
+  function s_(v) {
+    return v == null ? '' : String(v).trim();
+  }
+  function dayNo_(dStr) {
+    const m = String(dStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? Math.round(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000) : null;
+  }
+  function key_(r) {
+    return s_(r.carrier).toLowerCase() + '\u0000' + s_(r.fwd).toLowerCase();
+  }
+  const d = (data && typeof data === 'object') ? data : {};
+  const list = Array.isArray(d.rates) ? d.rates : [];
+  const out = [];
+  const hasValid = Object.create(null);
+  const past = Object.create(null);
+
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i];
+    if (!r || !s_(r.carrier) || s_(r.port).toLowerCase() !== portLower) continue;
+    if (typeof r.sell !== 'number' || !isFinite(r.sell)) continue;
+    const end = s_(r.to);
+    const st = s_(r.from);
+    if (!end || (st && st > dtYmd)) continue;
+    const k = key_(r);
+    if (end >= dtYmd) {
+      hasValid[k] = true;
+      out.push(r);
+      continue;
+    }
+    if (!past[k] || end > past[k].end) past[k] = { end: end, rows: [r] };
+    else if (end === past[k].end) past[k].rows.push(r);
+  }
+
+  const block = Object.create(null);
+  const noList = Array.isArray(d.noRate) ? d.noRate : [];
+  for (let i = 0; i < noList.length; i++) {
+    const r = noList[i];
+    if (!r || s_(r.port).toLowerCase() !== portLower) continue;
+    if (s_(r.from) && s_(r.from) > dtYmd) continue;
+    const k = key_(r);
+    if (!block[k] || s_(r.to) > block[k]) block[k] = s_(r.to);
+  }
+
+  const dtNo = dayNo_(dtYmd);
+  const keys = Object.keys(past);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    const p = past[k];
+    if (hasValid[k]) continue;
+    if (block[k] && block[k] > p.end) continue;
+    const endNo = dayNo_(p.end);
+    if (dtNo === null || endNo === null || dtNo - endNo > STALE_DAYS) continue;
+    for (let j = 0; j < p.rows.length; j++) out.push(Object.assign({}, p.rows[j], { stale: true }));
+  }
+  return out;
+}
+function quoteCalc_(data, port, ymd, carrier, to, sellOvr) {
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   function s_(v) {
@@ -1442,7 +1500,9 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
   }
 
   // 2) 일반 포워딩 운임 (특가 있는 선사 제외, 선사별 최저가 1줄 → 선사명 오름차순)
-  const rateList = Array.isArray(d.rates) ? d.rates : [];
+  // 기한 지난 운임(stale)은 화면에서 직접 고른 조합(data.staleOk)일 때만 문구에 넣는다
+  const rateList = quoteEffRates_(d, portLower, dtYmd);
+  const staleOk = (d.staleOk && typeof d.staleOk === 'object') ? d.staleOk : {};
   const fwCands = [];
 
   for (let i = 0; i < rateList.length; i++) {
@@ -1457,14 +1517,13 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
     if (sell === null) continue;
 
     const sEnd = s_(r.to);
-    if (!sEnd || sEnd < dtYmd) continue;
-
     const sSt = s_(r.from);
-    if (sSt && sSt > dtYmd) continue;
 
     const ck = sCar.toLowerCase();
     if (fcarLower && ck !== fcarLower) continue;
     if (spByCar[ck]) continue;
+    const isStale = r.stale === true;
+    if (isStale && staleOk[ck] !== s_(r.fwd).toLowerCase()) continue;
 
     const isAll = r.allIn === true;
     const isCert = r.cert === true;
@@ -1483,7 +1542,8 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
       from: sSt,
       to: sEnd,
       allIn: isAll,
-      cert: isCert
+      cert: isCert,
+      stale: isStale
     });
   }
 
@@ -1502,7 +1562,8 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
       to: c.to,
       special: false,
       allIn: c.allIn,
-      cert: c.cert
+      cert: c.cert,
+      stale: c.stale
     });
   }
   fwTbl.sort(function (a, b) {
@@ -1563,7 +1624,7 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
     let blk =
       'Carrier: ' + row.carrier + '\n' +
       'Ocean Freight: ' + row.sellText + '\n' +
-      'Validity: ' + validityStr + '\n' +
+      (row.stale ? '' : ('Validity: ' + validityStr + '\n')) + // 지난 날짜는 바이어에게 안 보냄
       'Free Time (Korea): ' + (kr !== null ? (kr + ' days') : 'To be confirmed');
 
     if (dsT !== null) {
@@ -1633,13 +1694,15 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
 
   const outRows = [];
   for (let i = 0; i < tbl.length; i++) {
-    outRows.push({
+    const outRow = {
       carrier: tbl[i].carrier,
       sellText: tbl[i].sellText,
       sell: tbl[i].sell,
       from: tbl[i].from,
       to: tbl[i].to
-    });
+    };
+    if (tbl[i].stale) outRow.stale = true;
+    outRows.push(outRow);
   }
 
   return { port: portName, date: dtYmd, text: text, rows: outRows };
@@ -1728,7 +1791,7 @@ function quoteOptions_(data, port, ymd) {
   }
 
   // 2) 일반 포워딩 운임 (특가 있는 선사 제외, 같은 선사·포워딩 중복이면 최저 1줄)
-  const rateList = Array.isArray(d.rates) ? d.rates : [];
+  const rateList = quoteEffRates_(d, portLower, dtYmd);
   const fwBest = Object.create(null);
   const fwOrder = [];
 
@@ -1744,10 +1807,7 @@ function quoteOptions_(data, port, ymd) {
     if (sell === null) continue;
 
     const sEnd = s_(r.to);
-    if (!sEnd || sEnd < dtYmd) continue;
-
     const sSt = s_(r.from);
-    if (sSt && sSt > dtYmd) continue;
 
     const ck = sCar.toLowerCase();
     if (spByCar[ck]) continue;
@@ -1780,6 +1840,7 @@ function quoteOptions_(data, port, ymd) {
       cert: isCert,
       special: false
     };
+    if (r.stale === true) fwBest[fk].stale = true;
   }
 
   const out = [];
@@ -5938,6 +5999,12 @@ function quoteConfirmText_(data, opt) {
     return null;
   }
 
+  /** 기한 지난 운임 표시 (예: 12/14까지 운임) */
+  function quoteStaleLabel_(o) {
+    const m = String((o && o.to) || '').match(/^\d{4}-(\d{2})-(\d{2})$/);
+    return m ? (Number(m[1]) + '/' + Number(m[2]) + '까지 운임') : '기한 지난 운임';
+  }
+
   function quotePickData_(data, port, ymd) {
     if (!data || typeof data !== 'object') return data;
     const keys = Object.keys(QUOTE_PICK);
@@ -5948,6 +6015,7 @@ function quoteConfirmText_(data, opt) {
     const spPick = Object.create(null);
     let hasRateFilter = false;
     let hasSpFilter = false;
+    const staleOk = Object.create(null); // 직접 고른 '기한 지난 운임' (선사 → 포워딩)
 
     for (let i = 0; i < keys.length; i++) {
       const ck = keys[i];
@@ -5960,12 +6028,13 @@ function quoteConfirmText_(data, opt) {
       } else {
         ratePick[ck] = String(pick.fwd || '').trim().toLowerCase();
         hasRateFilter = true;
+        if (matched.stale) staleOk[ck] = ratePick[ck];
       }
     }
 
     if (!hasRateFilter && !hasSpFilter) return data;
 
-    const copy = Object.assign({}, data);
+    const copy = Object.assign({}, data, { staleOk: staleOk });
     if (hasRateFilter && Array.isArray(data.rates)) {
       copy.rates = data.rates.filter(function (r) {
         if (!r) return false;
@@ -6036,11 +6105,13 @@ function quoteConfirmText_(data, opt) {
       const matched = quoteFindPickedOpt_(carOpts, cl, pick);
       if (matched) return matched;
     }
+    // 안 골랐으면 유효한 운임만 (기한 지난 운임은 자동으로 안 고름)
+    const liveOpts = carOpts.filter(function (o) { return !o.stale; });
     let minSell = Infinity;
-    for (let i = 0; i < carOpts.length; i++) {
-      if (carOpts[i].sell < minSell) minSell = carOpts[i].sell;
+    for (let i = 0; i < liveOpts.length; i++) {
+      if (liveOpts[i].sell < minSell) minSell = liveOpts[i].sell;
     }
-    const bests = carOpts.filter(function (o) { return o.sell === minSell; });
+    const bests = liveOpts.filter(function (o) { return o.sell === minSell; });
     return bests.length === 1 ? bests[0] : null;
   }
 
@@ -6315,7 +6386,7 @@ function quoteConfirmText_(data, opt) {
     for (let i = 0; i < opts.length; i++) {
       const o = opts[i];
       const ck = String(o.carrier || '').trim().toLowerCase();
-      if (carMinSell[ck] === undefined || o.sell < carMinSell[ck]) {
+      if (!o.stale && (carMinSell[ck] === undefined || o.sell < carMinSell[ck])) {
         carMinSell[ck] = o.sell;
       }
       const pick = QUOTE_PICK[ck];
@@ -6329,7 +6400,7 @@ function quoteConfirmText_(data, opt) {
       const ck = String(o.carrier || '').trim().toLowerCase();
       const hasPick = Boolean(pickedOptByCar[ck]);
       const isPicked = hasPick && pickedOptByCar[ck] === o;
-      const isRef = hasPick ? isPicked : (o.sell === carMinSell[ck]);
+      const isRef = hasPick ? isPicked : (!o.stale && o.sell === carMinSell[ck]);
       if (cl) {
         if (ck === cl) return isRef ? 0 : 1;
         if (isPicked) return 2;
@@ -6383,7 +6454,7 @@ function quoteConfirmText_(data, opt) {
         const ck = String(o.carrier || '').trim().toLowerCase();
         const hasPick = Boolean(pickedOptByCar[ck]);
         const isPicked = hasPick && pickedOptByCar[ck] === o;
-        const isReflected = hasPick ? isPicked : (o.sell === carMinSell[ck]);
+        const isReflected = hasPick ? isPicked : (!o.stale && o.sell === carMinSell[ck]);
         const isInQuote = isReflected && (!cl || ck === cl);
         const isSel = Boolean(
           QUOTE_CFM_OPT &&
@@ -6399,8 +6470,9 @@ function quoteConfirmText_(data, opt) {
         const tags = [];
         if (isPicked) tags.push('<span class="qt-pick-tag">✓ 선택</span>');
         if (isInQuote && !isPicked) tags.push('<span class="qt-best-tag">문구에 들어감</span>');
+        if (o.stale) tags.push('<span class="qt-opt-tag qt-tag-amb">' + esc_(quoteStaleLabel_(o)) + '</span>');
         if (o.special) {
-          tags.push('<span class="qt-opt-tag sp">' + esc_('특가' + (o.pay ? (' · ' + o.pay) : '')) + '</span>');
+          tags.push('<span class="qt-opt-tag qt-tag-amb">' + esc_('특가' + (o.pay ? (' · ' + o.pay) : '')) + '</span>');
         }
         if (o.allIn) tags.push('<span class="qt-opt-tag ai">All-in</span>');
         if (o.cert) tags.push('<span class="qt-opt-tag">써티</span>');
@@ -6622,10 +6694,10 @@ function quoteConfirmText_(data, opt) {
       const ck = String(rows[i].carrier || '').toLowerCase();
       if (carRank[ck] === undefined) carRank[ck] = i;
     }
-    const carMinSell = Object.create(null);
+    const carMinSell = Object.create(null); // 유효한 운임만 (기한 지난 운임만 있는 선사는 값 없음 → 맨 뒤)
     for (let i = 0; i < tblOpts.length; i++) {
       const ck = String(tblOpts[i].carrier || '').toLowerCase();
-      if (carMinSell[ck] === undefined || tblOpts[i].sell < carMinSell[ck]) {
+      if (!tblOpts[i].stale && (carMinSell[ck] === undefined || tblOpts[i].sell < carMinSell[ck])) {
         carMinSell[ck] = tblOpts[i].sell;
       }
     }
@@ -6637,9 +6709,13 @@ function quoteConfirmText_(data, opt) {
         const ra = carRank[ca];
         const rb = carRank[cb];
         if (ra !== undefined && rb !== undefined && ra !== rb) return ra - rb;
-        if (carMinSell[ca] !== carMinSell[cb]) return carMinSell[ca] - carMinSell[cb];
+        const ma = carMinSell[ca];
+        const mb = carMinSell[cb];
+        if ((ma === undefined) !== (mb === undefined)) return ma === undefined ? 1 : -1;
+        if (ma !== mb) return ma - mb;
         return ca < cb ? -1 : 1;
       }
+      if (Boolean(a.stale) !== Boolean(b.stale)) return a.stale ? 1 : -1;
       if (a.sell !== b.sell) return a.sell - b.sell;
       const fa = String(a.fwd || '').toLowerCase();
       const fb = String(b.fwd || '').toLowerCase();
@@ -6698,10 +6774,11 @@ function quoteConfirmText_(data, opt) {
         const fwdTxt = o.fwd || '-'; // 특가도 포워딩 칸은 포워딩만 (특가·결제지는 표시 칸)
         const pickBadge = isPicked ? ' <span class="qt-pick-tag">✓ 선택</span>' : '';
         // 고르면 ✓ 선택만, 안 고르면 선사별 최저가 줄에 '문구에 들어감'
-        const bestBadge = (!hasPick && o.sell === carMinSell[ck]) ? ' <span class="qt-best-tag">문구에 들어감</span>' : '';
+        const bestBadge = (!hasPick && !o.stale && o.sell === carMinSell[ck]) ? ' <span class="qt-best-tag">문구에 들어감</span>' : '';
         const period = o.from ? (o.from + ' ~ ' + o.to) : ('~ ' + o.to);
         const marks = [];
-        if (o.special) marks.push('<span class="qt-opt-tag sp">' + esc_('특가' + (o.pay ? (' · ' + o.pay + ' 결제') : '')) + '</span>');
+        if (o.stale) marks.push('<span class="qt-opt-tag qt-tag-amb">' + esc_(quoteStaleLabel_(o)) + '</span>');
+        if (o.special) marks.push('<span class="qt-opt-tag qt-tag-amb">' + esc_('특가' + (o.pay ? (' · ' + o.pay + ' 결제') : '')) + '</span>');
         if (o.allIn) marks.push('<span class="qt-opt-tag ai">All-in</span>');
         if (o.cert) marks.push('<span class="qt-opt-tag">써티</span>');
         const markHtml = marks.length ? marks.join(' ') : '-';
@@ -6788,6 +6865,7 @@ function quoteConfirmText_(data, opt) {
       '<div class="card qt-card" id="quoteResCard">' +
         '<div class="qt-step"><span>④ 견적 문구' + sellBadgeHtml + '</span><span class="ms-at">' + esc_(ymd) + '</span></div>' +
         '<pre class="qt-pre" id="quoteTextPre">' + esc_(txt) + '</pre>' +
+        ((!rows.length && tblOpts.length) ? '<div class="ms-note qt-req-note warn">기한 지난 운임만 있어요. 위 확인 표에서 줄을 누르면 문구가 만들어져요</div>' : '') +
         sellHtml +
         '<div class="qt-act-btns">' +
           '<button type="button" class="ms-btn info-primary qt-act-btn" id="quoteCopyBtn"' + ((txt && !sellState.hasErr) ? '' : ' disabled') + '>복사</button>' +
