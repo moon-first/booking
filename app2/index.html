@@ -522,6 +522,8 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
 /* 견적 화면 (모바일 한 손 사용: 버튼·칩 44px 이상, 입력 16px 이상) */
 .qt-card{padding:14px 16px;margin-bottom:12px}
 .qt-step{font-size:12.5px;font-weight:800;color:var(--sub);margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.qt-need{border-color:var(--red)}
+.qt-need #quoteDateHint{color:var(--red);font-weight:800}
 .qt-in{height:46px;font-size:16px}
 .qt-in input{font-size:16px}
 .qt-chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -2169,8 +2171,9 @@ function quoteConfirmText_(data, opt) {
   let QUOTE_PORTS_EXPANDED = false;
   let QUOTE_CARRIER = '';
   let QUOTE_AVAIL_CARRIERS = [];
-  let QUOTE_DATE = '';
+  let QUOTE_DATE = ''; // 빈칸 = 아직 안 고름 (오늘로 대신하지 않음, 운임표·문구·확정이 안 나옴)
   let QUOTE_DATE_CUSTOM_OPEN = false;
+  let quoteDateScrollTimer = null;
   let QUOTE_RES = null;
   let QUOTE_CFG_CARRIER_OPEN = false;
   let QUOTE_CFG_TO_OPEN = false;
@@ -5502,7 +5505,7 @@ function quoteConfirmText_(data, opt) {
     quoteClearSellOvr_();
     QUOTE_CARRIER = '';
     QUOTE_AVAIL_CARRIERS = [];
-    QUOTE_DATE = QUOTE_CHANGE.date || (QUOTE_BOOT ? QUOTE_BOOT.today : '');
+    QUOTE_DATE = QUOTE_CHANGE.date || '';
     QUOTE_DATE_CUSTOM_OPEN = false;
     quoteResetConfirm_(true);
     quoteHideCopyBox_();
@@ -6179,11 +6182,11 @@ function quoteConfirmText_(data, opt) {
   function quotePrunePicks_() {
     const keys = Object.keys(QUOTE_PICK);
     if (!keys.length) return [];
-    if (!QUOTE_BOOT || !QUOTE_BOOT.data || !QUOTE_PORT) {
+    if (!QUOTE_BOOT || !QUOTE_BOOT.data || !QUOTE_PORT || !QUOTE_DATE) {
       QUOTE_PICK = Object.create(null);
       return [];
     }
-    const ymd = QUOTE_DATE || QUOTE_BOOT.today || '';
+    const ymd = QUOTE_DATE;
     const opts = quoteOptions_(QUOTE_BOOT.data, QUOTE_PORT, ymd);
     const carLabel = Object.create(null);
     for (let i = 0; i < opts.length; i++) {
@@ -6277,7 +6280,7 @@ function quoteConfirmText_(data, opt) {
     const row0 = QUOTE_RES.rows[0];
     const cl = String((row0 && row0.carrier) || '').trim().toLowerCase();
     if (!cl) return null;
-    const ymd = QUOTE_RES.date || QUOTE_DATE || QUOTE_BOOT.today || '';
+    const ymd = QUOTE_RES.date || QUOTE_DATE;
     const opts = quoteOptions_(QUOTE_BOOT.data, QUOTE_PORT, ymd);
     const opt = quoteFindSingleCarrierReflectedOpt_(opts, cl);
     if (!opt) return null;
@@ -6353,12 +6356,12 @@ function quoteConfirmText_(data, opt) {
   }
 
   function quoteCalcLocal_(updateAvail) {
-    if (!QUOTE_BOOT || !QUOTE_BOOT.data || !QUOTE_PORT) {
+    if (!QUOTE_BOOT || !QUOTE_BOOT.data || !QUOTE_PORT || !QUOTE_DATE) {
       QUOTE_RES = null;
       QUOTE_AVAIL_CARRIERS = [];
       return;
     }
-    const ymd = QUOTE_DATE || QUOTE_BOOT.today || '';
+    const ymd = QUOTE_DATE;
     const calcData = quotePickData_(QUOTE_BOOT.data, QUOTE_PORT, ymd);
     let textCar = '';
     if (updateAvail) {
@@ -6425,13 +6428,15 @@ function quoteConfirmText_(data, opt) {
 
   function quoteRenderDates_() {
     const today = (QUOTE_BOOT && QUOTE_BOOT.today) ? QUOTE_BOOT.today : '';
-    const active = QUOTE_DATE || today;
+    const active = QUOTE_DATE;
     const box = $('quoteDateChips');
     const customWrap = $('quoteDateCustomWrap');
     const inp = $('quoteDateInput');
     const hint = $('quoteDateHint');
 
-    hint.textContent = active || '';
+    const need = Boolean(QUOTE_PORT && !active); // 항구까지 골랐는데 날짜가 없음
+    hint.textContent = active || (need ? '작업일을 골라 주세요' : '');
+    $('quoteStepDate').classList.toggle('qt-need', need);
     if (!today) {
       box.innerHTML = '';
       return;
@@ -6491,11 +6496,11 @@ function quoteConfirmText_(data, opt) {
   }
 
   function quoteConfirmBoxHtml_() {
-    if (!QUOTE_CFM_OPEN || !QUOTE_BOOT || !QUOTE_BOOT.data || !QUOTE_PORT) {
+    if (!QUOTE_CFM_OPEN || !QUOTE_BOOT || !QUOTE_BOOT.data || !QUOTE_PORT || !QUOTE_DATE) {
       QUOTE_CFM_OPTS = [];
       return '';
     }
-    const ymd = QUOTE_DATE || QUOTE_BOOT.today || '';
+    const ymd = QUOTE_DATE;
     const opts = quoteOptions_(QUOTE_BOOT.data, QUOTE_PORT, ymd);
     const cl = String(QUOTE_CARRIER || '').trim().toLowerCase();
     const resRows = (QUOTE_RES && Array.isArray(QUOTE_RES.rows)) ? QUOTE_RES.rows : [];
@@ -6696,9 +6701,9 @@ function quoteConfirmText_(data, opt) {
 
   function quoteReqState_() {
     const name = quoteReqName_();
-    if (!name || !QUOTE_PORT) return null;
+    if (!name || !QUOTE_PORT || !QUOTE_DATE) return null;
     const k = name.toLowerCase();
-    const ymd = QUOTE_DATE || (QUOTE_BOOT ? QUOTE_BOOT.today : '');
+    const ymd = QUOTE_DATE;
     const loading = !QUOTE_IS_CUSTOM && QUOTE_REQ_LOADING === k;
     const phone = (!QUOTE_IS_CUSTOM && QUOTE_REQ_PHONE[k]) ? QUOTE_REQ_PHONE[k] : '';
     const lines = [name];
@@ -6795,7 +6800,7 @@ function quoteConfirmText_(data, opt) {
     const res = QUOTE_RES;
     const rows = Array.isArray(res.rows) ? res.rows : [];
     const txt = String(res.text || '');
-    const ymd = res.date || QUOTE_DATE || (QUOTE_BOOT ? QUOTE_BOOT.today : '');
+    const ymd = res.date || QUOTE_DATE;
     const at = (QUOTE_BOOT && QUOTE_BOOT.data && QUOTE_BOOT.data.at) ? QUOTE_BOOT.data.at : '-';
 
     // 확인 표 (선사·포워딩 조합 전부 — 선사별 최저 셀링가 순 묶음, 선사 내 셀링가 오름차순)
@@ -7111,6 +7116,15 @@ function quoteConfirmText_(data, opt) {
     quoteRenderAll_();
   }
 
+  // 운임표로 이동 (날짜를 아직 안 골랐으면 작업일 칸으로)
+  function quoteScrollNext_() {
+    if (!QUOTE_PORT) return;
+    const card = QUOTE_DATE ? ($('quoteTblCard') || $('quoteResCard')) : $('quoteStepDate'); // 확인 표가 문구 위에 있음
+    if (card && typeof card.scrollIntoView === 'function') {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
   function quotePickPort_(port) {
     if (QUOTE_CFM_SAVING) { notify_('부킹 등록 중이에요. 잠시만 기다려 주세요.'); return; }
     const clean = String(port || '').trim();
@@ -7125,19 +7139,13 @@ function quoteConfirmText_(data, opt) {
     quoteHideCopyBox_();
     quoteCalcLocal_(true);
     quoteRenderAll_();
-    if (QUOTE_PORT) {
-      const card = $('quoteTblCard') || $('quoteResCard'); // 확인 표가 문구 위에 있음
-      if (card && typeof card.scrollIntoView === 'function') {
-        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }
+    quoteScrollNext_();
   }
 
   function quotePickDate_(ymd, keepCustomOpen) {
     if (QUOTE_CFM_SAVING) { notify_('부킹 등록 중이에요. 잠시만 기다려 주세요.'); return; }
-    const today = (QUOTE_BOOT && QUOTE_BOOT.today) ? QUOTE_BOOT.today : '';
-    const prevDate = QUOTE_DATE || today;
-    const nextDate = String(ymd || '').trim() || today;
+    const prevDate = QUOTE_DATE;
+    const nextDate = String(ymd || '').trim();
     QUOTE_DATE = nextDate;
     if (nextDate !== prevDate) {
       QUOTE_PICK = Object.create(null); // 변경 모드는 유지 (작업일도 바꿀 수 있음)
@@ -7149,15 +7157,22 @@ function quoteConfirmText_(data, opt) {
     if (QUOTE_PORT) quoteCalcLocal_(true);
     quoteRenderDates_();
     quoteRenderResult_();
+    // 직접 입력은 숫자를 다 넣을 때까지 잠깐 기다렸다가 이동
+    if (quoteDateScrollTimer) clearTimeout(quoteDateScrollTimer);
+    quoteDateScrollTimer = null;
+    if (nextDate) {
+      if (keepCustomOpen) quoteDateScrollTimer = setTimeout(quoteScrollNext_, 800);
+      else quoteScrollNext_();
+    }
   }
 
   // ④ 견적 문구용 짧은 문자 (선사·포워딩 조합이 하나일 때만, Shipper는 이름만 — 전체 번호는 화면에 없음)
   function quoteShortText_() {
-    if (QUOTE_CHANGE || !QUOTE_BOOT || !QUOTE_BOOT.data || !QUOTE_PORT) return '';
+    if (QUOTE_CHANGE || !QUOTE_BOOT || !QUOTE_BOOT.data || !QUOTE_PORT || !QUOTE_DATE) return '';
     if (typeof quoteConfirmText_ !== 'function') return '';
     const target = quoteSellTarget_();
     if (!target) return '';
-    const ymd = (QUOTE_RES && QUOTE_RES.date) || QUOTE_DATE || QUOTE_BOOT.today || '';
+    const ymd = (QUOTE_RES && QUOTE_RES.date) || QUOTE_DATE;
     const data = QUOTE_BOOT.data.today ? QUOTE_BOOT.data : Object.assign({}, QUOTE_BOOT.data, { today: QUOTE_BOOT.today });
     const o = {
       shipper: (!QUOTE_IS_CUSTOM && QUOTE_BUYER) ? QUOTE_BUYER : QUOTE_TO,
@@ -7212,7 +7227,7 @@ function quoteConfirmText_(data, opt) {
   }
 
   function quoteLoadConfirmPreview_(opt) {
-    if (!opt || !QUOTE_PORT) return;
+    if (!opt || !QUOTE_PORT || !QUOTE_DATE) return; // 서버는 빈 날짜를 오늘로 처리하므로 여기서 막음
     if (QUOTE_CFM_SAVING) return; // 저장 중에는 조합을 바꾸지 않음
     const nextOpt = { carrier: String(opt.carrier || ''), fwd: String(opt.fwd || ''), pay: String(opt.pay || ''), soonFrom: String(opt.soonFrom || '') };
     const nextKey = quoteSellKey_(nextOpt);
@@ -7244,7 +7259,7 @@ function quoteConfirmText_(data, opt) {
       isCustom: QUOTE_IS_CUSTOM,
       to: QUOTE_TO,
       port: QUOTE_PORT,
-      workDate: QUOTE_DATE || (QUOTE_BOOT ? QUOTE_BOOT.today : ''),
+      workDate: QUOTE_DATE,
       carrier: QUOTE_CFM_OPT.carrier,
       fwd: QUOTE_CFM_OPT.fwd,
       pay: QUOTE_CFM_OPT.pay,
@@ -7305,7 +7320,7 @@ function quoteConfirmText_(data, opt) {
       notify_('칸을 벗어나면 확정 문자를 다시 만들어요');
       return;
     }
-    if (!QUOTE_CFM_OPT || !QUOTE_CFM_PREVIEW || !QUOTE_CFM_PREVIEW.text) {
+    if (!QUOTE_DATE || !QUOTE_CFM_OPT || !QUOTE_CFM_PREVIEW || !QUOTE_CFM_PREVIEW.text) {
       notify_('확정할 문구가 없어요.');
       return;
     }
@@ -7332,7 +7347,7 @@ function quoteConfirmText_(data, opt) {
       isCustom: QUOTE_IS_CUSTOM,
       to: QUOTE_TO,
       port: QUOTE_PORT,
-      workDate: QUOTE_DATE || (QUOTE_BOOT ? QUOTE_BOOT.today : ''),
+      workDate: QUOTE_DATE,
       carrier: QUOTE_CFM_OPT.carrier,
       fwd: QUOTE_CFM_OPT.fwd,
       pay: QUOTE_CFM_OPT.pay,
@@ -7459,7 +7474,6 @@ function quoteConfirmText_(data, opt) {
           today: today,
           data: data
         };
-        if (!QUOTE_DATE && today) QUOTE_DATE = today;
         if (QUOTE_PORT) quoteCalcLocal_(true);
         quoteRenderAll_();
         if (INIT_GO === 'quote') loadHomeOnce_();
@@ -7499,7 +7513,6 @@ function quoteConfirmText_(data, opt) {
           today: today,
           data: data
         };
-        if (!QUOTE_DATE && today) QUOTE_DATE = today;
         if (force) {
           quoteResetConfirm_(false);
           const dropped = quotePrunePicks_();
@@ -7947,6 +7960,14 @@ function quoteConfirmText_(data, opt) {
     quoteExitChangeOnEdit_();
     QUOTE_NEW = null;
     quoteNewSeq++;
+    if (!QUOTE_NO_BUYER) { // 앞 바이어의 작업일이 남지 않게 다시 고름 (바이어 없이 보던 견적은 유지)
+      QUOTE_DATE = '';
+      QUOTE_DATE_CUSTOM_OPEN = false;
+      QUOTE_CARRIER = '';
+      QUOTE_PICK = Object.create(null);
+      quoteClearSellOvr_();
+      if (quoteDateScrollTimer) { clearTimeout(quoteDateScrollTimer); quoteDateScrollTimer = null; }
+    }
     QUOTE_BUYER_SELECTED = false;
     QUOTE_NO_BUYER = false;
     QUOTE_BUYER = '';
