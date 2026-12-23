@@ -3276,6 +3276,25 @@ function quoteConfirmText_(data, opt) {
         '</div>';
     });
 
+    let afterHtml = '';
+    if (Array.isArray(d.after) && d.after.length) {
+      let afterSteps = '';
+      d.after.forEach(function (sp) {
+        let cls = 'sp';
+        if (sp.state === 'done') cls += ' d';
+        else if (sp.state === 'now') cls += ' now';
+        else if (sp.state === 'unknown') cls += ' unk';
+        const noteHtml = sp.note ? '<small>' + esc_(sp.note) + '</small>' : '';
+        afterSteps +=
+          '<div class="' + cls + '"><i></i><span>' + esc_(sp.label) + '</span>' +
+          noteHtml +
+          '</div>';
+      });
+      afterHtml =
+        '<div class="ah">도착 뒤</div>' +
+        '<div class="steps" style="margin-top:0">' + afterSteps + '</div>';
+    }
+
     const workInfo = [d.date, d.site].filter(Boolean).join(' ') || '-';
     const etdEta = (d.etd || '-') + ' · ' + (d.eta || '-');
 
@@ -3304,6 +3323,7 @@ function quoteConfirmText_(data, opt) {
         '<button type="button" data-close-drawer="1">✕</button>' +
       '</div>' +
       '<div class="steps">' + stepsHtml + '</div>' +
+      afterHtml +
       '<div class="next">' +
         '<b>지금 할 일 · ' + esc_(nx.text) + '</b>' +
         '<span>' + esc_(nx.desc) + '</span>' +
