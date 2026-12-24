@@ -577,6 +577,9 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
 .qt-subtbl{margin-top:12px;margin-bottom:12px}
 .qt-pref{color:var(--amb)}
 .qt-cost-cell{color:var(--amb);font-weight:700}
+.qt-profit{color:var(--grn);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.qt-profit.neg{color:var(--red)}
+.qt-profit.none{color:var(--sub)}
 .qt-tbl-row{cursor:pointer}
 .qt-tbl-row:hover{background:var(--hov)}
 .qt-tbl-row.qt-grp-top td{border-top:2px solid var(--ln)}
@@ -2177,7 +2180,7 @@ function quoteConfirmText_(data, opt) {
   let QUOTE_RES = null;
   let QUOTE_CFG_CARRIER_OPEN = false;
   let QUOTE_CFG_TO_OPEN = false;
-  let QUOTE_SHOW_COST = false;
+  let QUOTE_SHOW_COST = true; // 바잉가·프로핏 (직원 화면에만, 문구·기록에는 안 넣음)
   let QUOTE_CFM_OPEN = false;
   let QUOTE_CFM_OPTS = [];
   let QUOTE_TBL_OPTS = [];
@@ -6336,6 +6339,26 @@ function quoteConfirmText_(data, opt) {
     return typeof QUOTE_CFM_PREVIEW.sell === 'number' && effSell !== QUOTE_CFM_PREVIEW.sell;
   }
 
+  /** 프로핏 = 셀링가 - 바잉가 (USD, 1대). 특가·바잉가 없음은 null */
+  function quoteProfit_(o, sell) {
+    if (!o || o.special || typeof o.cost !== 'number' || !isFinite(o.cost)) return null;
+    const s = sell === undefined ? o.sell : sell;
+    return (typeof s === 'number' && isFinite(s)) ? s - o.cost : null;
+  }
+
+  function quoteProfitCls_(p) {
+    return 'qt-profit' + (p === null ? ' none' : (p < 0 ? ' neg' : ''));
+  }
+
+  function quoteProfitTxt_(p) {
+    return p === null ? '-' : infoComma_(p);
+  }
+
+  /** 셀링가 입력 칸 옆 프로핏 (잘못 입력한 동안은 '-') */
+  function quoteSellProfit_(target, st) {
+    return st.hasErr ? null : quoteProfit_(target, st.activeOvr);
+  }
+
   function quoteSellMsgState_(target) {
     if (!target) {
       return {
@@ -6623,7 +6646,8 @@ function quoteConfirmText_(data, opt) {
         if (o.cert) tags.push('<span class="qt-opt-tag">써티</span>');
 
         const costHtml = QUOTE_SHOW_COST
-          ? ('<span class="qt-opt-cost">' + esc_(o.special || o.cost == null ? '바잉 -' : ('바잉 ' + infoComma_(o.cost))) + '</span>')
+          ? ('<span class="qt-opt-cost">' + esc_(o.special || o.cost == null ? '바잉 -' : ('바잉 ' + infoComma_(o.cost))) +
+              ' · <span class="' + quoteProfitCls_(quoteProfit_(o)) + '">' + esc_('프로핏 ' + quoteProfitTxt_(quoteProfit_(o))) + '</span></span>')
           : '';
 
         html +=
@@ -6931,7 +6955,8 @@ function quoteConfirmText_(data, opt) {
         if (o.cert) marks.push('<span class="qt-opt-tag">써티</span>');
         const markHtml = marks.length ? marks.join(' ') : '-';
         const costTd = QUOTE_SHOW_COST
-          ? ('<td class="info-num qt-cost-cell">' + esc_((!o.special && typeof o.cost === 'number' && isFinite(o.cost)) ? infoComma_(o.cost) : '-') + '</td>')
+          ? ('<td class="info-num qt-cost-cell">' + esc_((!o.special && typeof o.cost === 'number' && isFinite(o.cost)) ? infoComma_(o.cost) : '-') + '</td>' +
+             '<td class="info-num"><span class="' + quoteProfitCls_(quoteProfit_(o)) + '">' + esc_(quoteProfitTxt_(quoteProfit_(o))) + '</span></td>')
           : '';
 
         return '<tr class="qt-tbl-row' + grpCls + stateCls + '" data-qt-tbl-idx="' + idx + '">' +
@@ -6945,7 +6970,7 @@ function quoteConfirmText_(data, opt) {
       }).join('');
 
       const thead = QUOTE_SHOW_COST
-        ? '<thead><tr><th>선사</th><th>포워딩</th><th>셀링가</th><th>바잉가</th><th>유효기간</th><th>표시</th></tr></thead>'
+        ? '<thead><tr><th>선사</th><th>포워딩</th><th>셀링가</th><th>바잉가</th><th>프로핏</th><th>유효기간</th><th>표시</th></tr></thead>'
         : '<thead><tr><th>선사</th><th>포워딩</th><th>셀링가</th><th>유효기간</th><th>표시</th></tr></thead>';
 
       tblHtml =
@@ -6959,7 +6984,7 @@ function quoteConfirmText_(data, opt) {
     }
 
     const toLabel = 'To: ' + (QUOTE_TO || '없음') + ' ✎';
-    const costLabel = QUOTE_SHOW_COST ? '바잉가 표시 ✓' : '바잉가 표시';
+    const costLabel = QUOTE_SHOW_COST ? '바잉가·프로핏 표시 ✓' : '바잉가·프로핏 표시';
     const cfmBtnCls = 'ms-btn qt-act-btn' + (QUOTE_CFM_OPEN ? ' on' : '');
 
     let cfgPanels = '';
@@ -6992,12 +7017,14 @@ function quoteConfirmText_(data, opt) {
         ? rawForTarget
         : (sellState.activeOvr !== undefined ? String(sellState.activeOvr) : '');
       const baseSellTxt = infoComma_(sellTarget.sell);
+      const sellProfit = quoteSellProfit_(sellTarget, sellState);
       sellHtml =
         '<div class="qt-field qt-sell-field" id="quoteSellBox">' +
           '<div class="qt-sell-row">' +
             '<label for="quoteSellInput">셀링가 USD</label>' +
             '<input id="quoteSellInput" class="qt-input qt-sell-input" type="text" inputmode="numeric" placeholder="' + esc_(String(sellTarget.sell)) + '" autocomplete="off" value="' + esc_(sellVal) + '">' +
             '<span class="ms-at qt-sell-base">(표 ' + esc_(baseSellTxt) + ')</span>' +
+            (QUOTE_SHOW_COST ? ('<span class="' + quoteProfitCls_(sellProfit) + '" id="quoteSellProfit">' + esc_('프로핏 ' + quoteProfitTxt_(sellProfit)) + '</span>') : '') +
             '<button type="button" class="ms-btn qt-sell-reset' + (sellState.activeOvr !== undefined ? '' : ' hidden') + '" id="quoteSellResetBtn"' + (QUOTE_CFM_SAVING ? ' disabled' : '') + '>원래대로</button>' +
           '</div>' +
           '<div class="qt-sell-msg' + (sellState.msgErr ? ' info-err' : '') + (sellState.msgText ? '' : ' hidden') + '" id="quoteSellMsg">' + esc_(sellState.msgText) + '</div>' +
@@ -7560,7 +7587,7 @@ function quoteConfirmText_(data, opt) {
 
   function openQuote_() {
     $('sdrop').classList.remove('open');
-    QUOTE_SHOW_COST = false; // 견적 화면을 새로 열 때마다 기본 꺼짐
+    QUOTE_SHOW_COST = true; // 견적 화면을 새로 열 때마다 기본 켜짐
     quoteHideCopyBox_();
     openModal_('quoteModal');
     if (QUOTE_BUYERS === null && !QUOTE_BUYERS_LOADING) {
@@ -8310,6 +8337,12 @@ function quoteConfirmText_(data, opt) {
       if (badge) badge.classList.toggle('hidden', st.activeOvr === undefined);
       const resetBtn = $('quoteSellResetBtn');
       if (resetBtn) resetBtn.classList.toggle('hidden', st.activeOvr === undefined);
+      const profitEl = $('quoteSellProfit');
+      if (profitEl) {
+        const p = quoteSellProfit_(target, st);
+        profitEl.className = quoteProfitCls_(p);
+        profitEl.textContent = '프로핏 ' + quoteProfitTxt_(p);
+      }
       const msgEl = $('quoteSellMsg');
       if (msgEl) {
         msgEl.textContent = st.msgText;
