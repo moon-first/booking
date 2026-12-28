@@ -116,6 +116,12 @@ body.booting #app,body.booting #tabbar{pointer-events:none;user-select:none;opac
 .top-qbtn:hover{filter:brightness(.94)}
 .top-tbtn{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:36px;padding:0 10px;border:1px solid var(--ln);border-radius:10px;background:var(--pn);color:var(--sub);font-size:12.5px;font-weight:700;white-space:nowrap;flex:none}
 .top-tbtn:hover{border-color:var(--sub);color:var(--ink)}
+/* 한/영 버튼: 누르면 바뀔 언어를 보여 줌 */
+.lang-btn{min-width:36px;justify-content:center}
+.lang-btn::after{content:'EN'}
+html[lang="en"] .lang-btn::after{content:'한'}
+html[lang="en"] .sp{min-width:72px}
+@media (max-width:560px){.chip .pct{display:none}}
 .top-ic{font-size:15px;line-height:1}
 
 /* 왼쪽 메뉴 */
@@ -656,6 +662,1216 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
   if(/[?&]from=board(&|$)/.test(location.search)&&window.top===window&&window.name==='fsBooking'&&window.opener&&!window.opener.closed&&window.opener.location.pathname===location.pathname){window.opener.focus();window.close();}
 }catch(e){}})();</script>
 <script>(function(){try{var t=localStorage.getItem('fsTheme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script>
+/* 화면 한/영 번역 (Lang.html, 2026-12-28) — 통합 앱·부킹 보드가 같이 씀
+ * 화면에 나온 글만 바꾼다. 입력 값·시트로 가는 값은 한글 그대로. 표에 없는 글은 한글로 보인다.
+ * 새 글을 넣으면: 글 전체가 같으면 EX, 숫자({n})나 다른 글({x})이 끼면 PT에 한 줄 추가
+ * 번역하면 안 되는 곳(직원이 쓴 글 등)에는 data-noi18n */
+(function () {
+  var EX = {
+    "English로 보기": "한국어로 보기",
+    "통합 앱 제안 (": "App suggestions (",
+    "알 수 없는 오류": "Unknown error. Please try again.",
+    "오류": "Error",
+    "미입력": "Not entered",
+    "(메뉴)": "(menu)",
+    "(컨테이너)": "(container)",
+    "받은 금액을 위 차량부터 순서대로 채워요. 시트의 결제일(B)·결제(C)에 들어가요": "Applies the received amount from the top vehicle down. Saved to Payment date (B) & Paid (C) in the sheet",
+    "예비 부킹": "Pre-booking",
+    "부킹": "Booked",
+    "배차": "Dispatched",
+    "입고/작업중": "Loading",
+    "작업 중": "Loading",
+    "출고": "Gated out",
+    "사진완료": "Photos done",
+    "청구완료": "Invoiced",
+    "정산 독촉": "Payment due",
+    "정산완료": "Settled",
+    "취소": "Cancel",
+    "퍼스트1": "First 1",
+    "퍼스트2": "First 2",
+    "퍼스트3": "First 3",
+    "작업지": "Yard",
+    "작업일": "Loading date",
+    "바이어": "Buyer",
+    "포트": "Port",
+    "항구": "Port",
+    "도착항": "Destination port",
+    "선사": "Carrier",
+    "포워딩": "Forwarder",
+    "컨사이니": "Consignee",
+    "말소": "Deregistration",
+    "면장": "Export declaration",
+    "쇼링비": "Shoring fee",
+    "쇼링리스트": "Shoring list",
+    "쇼링 리스트": "Shoring list",
+    "운임": "Freight",
+    "견적": "Quote",
+    "부킹 견적": "Booking quote",
+    "셀링가": "Selling",
+    "바잉가": "Buying",
+    "프로핏": "Profit",
+    "체크비엘": "Check B/L",
+    "체크B/L": "Check B/L",
+    "웨이빌": "Waybill",
+    "서렌더": "Surrender",
+    "릴리즈": "Release",
+    "반납": "Empty return",
+    "인보이스": "Invoice",
+    "수금": "Collection",
+    "잔액": "Balance",
+    "자금일보": "Daily cash report",
+    "차장님 앱": "Shoring app",
+    "부킹 보드": "Booking board",
+    "열쇠": "access key",
+    "할 차례": "To do",
+    "퍼스트쇼링 업무": "First Shoring Ops",
+    "불러오는 중…": "Loading…",
+    "컨테이너": "Container",
+    "부킹번호": "Booking No.",
+    "컨테이너 · 바이어 · 부킹번호": "Container · Buyer · Booking No.",
+    "조건으로 찾기": "Filter search",
+    "조건": "Filter",
+    "통합 현황 보기": "View migration status",
+    "빠른 견적": "Quick quote",
+    "라이트/다크 전환": "Toggle light/dark",
+    "다크": "Dark",
+    "라이트": "Light",
+    "라이트 모드로 전환": "Switch to light mode",
+    "다크 모드로 전환": "Switch to dark mode",
+    "내 정보": "My info",
+    "오늘": "Today",
+    "컨테이너 시트 값은 몇 분 늦을 수 있어요": "Container sheet data may lag by a few minutes",
+    "↻ 새로고침": "↻ Refresh",
+    "누르면 해당 목록 또는 이동": "Tap to view list or open",
+    "오늘 작업": "Today's loading",
+    "부킹 보드 →": "Booking board →",
+    "최근 본 컨테이너": "Recently viewed containers",
+    "다시 열어 이어서 처리": "Reopen to continue",
+    "홈": "Home",
+    "찾기": "Search",
+    "사진": "Photos",
+    "전체": "All",
+    "💡 통합 앱 제안": "💡 App suggestions",
+    "통합 앱 제안": "App suggestions",
+    "필요한 기능·메뉴, 불편한 점을 남겨 주세요. Moon이 보고 반영 순서를 정합니다.": "Share needed features, menus, or issues. Moon will review and prioritize them.",
+    "누가": "From",
+    "종류": "Type",
+    "새 기능": "New feature",
+    "메뉴·화면": "Menu / screen",
+    "불편·오류": "Issue / bug",
+    "차장님 앱에서 옮겨 주세요": "Move from Shoring app",
+    "내용": "Details",
+    "예: 출고된 컨테이너 쇼링비를 폰에서 바로 입력하고 싶어요": "e.g., I want to enter Shoring fee for Gated out containers on my phone",
+    "이대로 저장할까요?": "Save as entered?",
+    "저장": "Save",
+    "닫기": "Close",
+    "확인 및 저장": "Confirm & save",
+    "조회 전용 열쇠로는 제안을 남길 수 없습니다.": "View-only access key cannot submit suggestions.",
+    "통합 현황": "Migration status",
+    "컨테이너 목록": "Container list",
+    "컨테이너를 누르면 상세 화면이 열립니다.": "Tap a container to open details.",
+    "전체 메뉴": "All menus",
+    "컨테이너 · 바이어 · 부킹번호 (2자 이상)": "Container · Buyer · Booking No. (2+ chars)",
+    "부킹번호 (2자 이상)": "Booking No. (2+ chars)",
+    "내일 작업": "Tomorrow's loading",
+    "최근 본": "Recent",
+    "지난 7일 출고": "Gated out (7d)",
+    "선적·운항 중": "Shipped / sailing",
+    "단계": "Stage",
+    "완료": "Done",
+    "기간": "Period",
+    "이번 주": "This week",
+    "지난 30일": "Last 30 days",
+    "직접": "Custom",
+    "시작일": "Start date",
+    "종료일": "End date",
+    "조건 지우기": "Clear filters",
+    "+ 말소 요청 등록": "+ Add deregistration",
+    "시트 다시 읽기": "Reload sheet",
+    "컨테이너 · 바이어 · 차량 · 넘버 · 소유자 · 문서확인번호": "Container · Buyer · Vehicle · Plate · Owner · Doc verify No.",
+    "쓰기 꺼짐 — 고치기·결제·등록은 차장님 앱에서 해요": "Read-only — edit, pay and add in Shoring app.",
+    "쓰기 켜짐 — 고치기·결제·등록이 list 시트에 바로 반영돼요.": "Editing on — edits, payments and additions save directly to the list sheet.",
+    "저장 확인": "Confirm save",
+    "정보 조회": "Info lookup",
+    "컨테이너번호 입력": "Enter container number",
+    "조회": "Look up",
+    "원본 읽은 시각: -": "Source read at: -",
+    "다시 읽기": "Reload",
+    "포트 선택": "Select port",
+    "포트를 선택하세요": "Select a port",
+    "판매가만 보여요. 원가는 이 화면에 없어요. 운임 원본 시트를 조회할 때마다 바로 읽어요.": "Shows Selling price only (no cost here). Reads directly from the source freight sheet on each lookup.",
+    "문의 기록 남기기": "Log inquiry",
+    "채널": "Channel",
+    "직원": "Staff",
+    "전화": "Phone",
+    "왓츠앱": "WhatsApp",
+    "답변 여부": "Answered",
+    "문의자": "Inquirer",
+    "바이어 또는 문의자": "Buyer or inquirer",
+    "질문": "Question",
+    "문의 내용": "Inquiry details",
+    "메모": "Memo",
+    "메모 (선택)": "Memo (optional)",
+    "클립보드 복사가 막혀 있어요. 아래 문구를 직접 복사해 주세요.": "Clipboard copy is blocked. Please copy the text below manually.",
+    "작업 전 부킹": "Pending bookings",
+    "① 바이어 (선택)": "① Buyer (optional)",
+    "이름 또는 번호 뒷자리": "Name or last digits of phone",
+    "바꾸기": "Change",
+    "② 도착항": "② Destination port",
+    "자주 가는 항구": "Frequent ports",
+    "더보기": "More",
+    "③ 작업일": "③ Loading date",
+    "작업일 직접 선택": "Pick loading date",
+    "운임 읽은 시각 -": "Freight read at -",
+    "관리자 (admin)": "Admin (admin)",
+    "대표 (ceo)": "CEO (ceo)",
+    "매니저 (manager)": "Manager (manager)",
+    "직원 (staff)": "Staff (staff)",
+    "조회 전용 (view)": "View only (view)",
+    "잔액 · 수금": "Balance · Collection",
+    "쇼링비 입력": "Enter shoring fee",
+    "조회 · 체크비엘": "Lookup · Check B/L",
+    "차장님 앱 › 바이어": "Shoring app › Buyer",
+    "차장님 앱 › 인보이스": "Shoring app › Invoice",
+    "차장님 앱 › 잔액 · 수금": "Shoring app › Balance · Collection",
+    "차장님 앱 › 컨사이니": "Shoring app › Consignee",
+    "차장님 앱 › 쇼링 리스트": "Shoring app › Shoring list",
+    "차장님 앱 › 쇼링비 입력": "Shoring app › Enter shoring fee",
+    "차장님 앱 › 조회 · 체크비엘": "Shoring app › Lookup · Check B/L",
+    "열쇠가 맞지 않습니다": "Invalid access key. Please check your link.",
+    "데이터를 불러오지 못했습니다.": "Failed to load data. Please refresh.",
+    "통합": "Migrated",
+    "이름": "Name",
+    "역할": "Role",
+    "차장님 앱 단계": "Shoring app stages",
+    "오늘 예정된 작업이 없습니다.": "No loading scheduled for today.",
+    "(바이어 없음)": "(No buyer)",
+    "차장님 앱 ↗": "Shoring app ↗",
+    "차장님 앱 바로가기": "Shoring app shortcuts",
+    "펼치기 ▸": "Expand ▸",
+    "접기 ▾": "Collapse ▾",
+    "기타": "Other",
+    "최근 열어 본 컨테이너가 없습니다. 상단 검색창에서 찾아보세요.": "No recently viewed containers. Try the search bar above.",
+    "정보 없음": "No info",
+    "없음": "None",
+    "이 시스템으로 옮겨진 기능:": "Features moved to this system:",
+    "이 시스템 (여기서)": "This system (here)",
+    "준비 중": "Coming soon",
+    "시트에서 지울까요?": "Delete from sheet?",
+    "삭제": "Delete",
+    "반려 이유": "Rejection reason",
+    "반려 이유 (직원에게 보여요)": "Rejection reason (visible to staff)",
+    "되돌리기": "Reopen",
+    "이유 고치기": "Edit reason",
+    "이유 적기": "Add reason",
+    "반려": "Reject",
+    "제안을 처리할 권한이 없습니다.": "You don't have permission to manage suggestions.",
+    "제안을 지웠어요.": "Suggestion deleted.",
+    "반려 이유를 저장했어요.": "Rejection reason saved.",
+    "접수로 되돌렸어요.": "Reopened suggestion.",
+    "완료 처리했어요.": "Marked as done.",
+    "반려 처리했어요.": "Marked as rejected.",
+    "저장 오류: 알 수 없는 오류": "Save error: Unknown error. Please try again.",
+    "등록된 제안이 없습니다.": "No suggestions yet.",
+    "접수": "Open",
+    "번호 미입력": "No number",
+    "상세 열기": "Open details",
+    "조건으로 찾기 →": "Filter search →",
+    "서버에서 더 찾는 중…": "Searching server for more…",
+    "서버에서 찾는 중…": "Searching server…",
+    "서버 결과 없음": "No server results",
+    "검색 결과가 없습니다.": "No search results.",
+    "컨테이너번호 형식이 올바르지 않습니다.": "Invalid container number format. Please check and try again.",
+    "해당 컨테이너 정보를 찾을 수 없습니다.": "Container not found.",
+    "새로 읽기 실패": "Reload failed. Please try again.",
+    "불러오기 오류: 알 수 없는 오류": "Load error: Unknown error. Please try again.",
+    "기본 정보 없음": "No basic info",
+    "도착 뒤": "After arrival",
+    "여기서": "Here",
+    "지금 할 일": "Next step",
+    "씰번호": "Seal No.",
+    "작업일 · 작업지": "Loading date · Yard",
+    "이 컨테이너로 할 수 있는 일": "Actions for this container",
+    "준비 중인 기능입니다.": "This feature is coming soon.",
+    "링크를 찾는 중이에요. 잠시 뒤 다시 눌러 주세요": "Finding link. Please tap again in a moment.",
+    "컨테이너 전용 폴더를 찾지 못해 전체 사진 폴더를 엽니다.": "Container folder not found. Opening the main photo folder.",
+    "부킹 보드에서 추적 링크 만들기": "Create tracking link on Booking board",
+    "해당하는 컨테이너가 없습니다.": "No matching containers.",
+    "내용은 1~1000자로 입력해 주세요.": "Please enter 1 to 1,000 characters.",
+    "저장 중…": "Saving…",
+    "제안을 저장할 권한이 없습니다.": "You don't have permission to save suggestions.",
+    "제안이 저장되었습니다.": "Suggestion saved.",
+    "찾는 중…": "Searching…",
+    "목록 없음": "No list",
+    "불러오기 실패": "Load failed",
+    "최근 본 컨테이너가 없습니다.": "No recently viewed containers.",
+    "앞 50개만 보임": "Showing first 50 only",
+    "조건에 맞는 건이 없습니다": "No matching results",
+    "결제일": "Payment date",
+    "결제": "Paid",
+    "발행일": "Issue date",
+    "금액": "Amount",
+    "차량": "Vehicle",
+    "문서확인번호": "Doc verify No.",
+    "제 호": "Cert. No.",
+    "제원관리번호": "Spec ID No.",
+    "넘버": "Plate No.",
+    "마일리지": "Mileage",
+    "원동기": "Engine",
+    "최초등록일": "First reg. date",
+    "소유자": "Owner",
+    "생년": "Birth year",
+    "말소일": "Dereg. date",
+    "발급일": "Issued date",
+    "여부": "Status",
+    "볼 수 없는 화면이에요": "You don't have access to this screen.",
+    "시트가 그사이 바뀌었어요. \"시트 다시 읽기\" 후 다시 해 주세요": "The sheet changed in the meantime. Click \"Reload sheet\" and try again.",
+    "저장하지 못했어요.": "Failed to save. Please try again.",
+    "줄 정보를 불러오지 못했어요.": "Failed to load row details. Please try again.",
+    "해당 행을 찾지 못했어요. \"시트 다시 읽기\"를 눌러 주세요.": "Row not found. Please click \"Reload sheet\".",
+    "상세 정보를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.": "Loading details. Please tap again in a moment.",
+    "결제를 반영하지 못했어요.": "Failed to apply payment. Please try again.",
+    "결제 오류: 알 수 없는 오류": "Payment error: Unknown error. Please try again.",
+    "말소비 결제": "Deregistration fee payment",
+    "받은 금액 (원)": "Amount received (KRW)",
+    "결제 반영": "Apply payment",
+    "받은 금액을 위 차량부터 순서대로 채워요. 시트의 결제일(B)·결제(C)에 들어가요.": "Applies the received amount from the top vehicle down. Saved to Payment date (B) & Paid (C) in the sheet.",
+    "받은 금액을 넣어 주세요": "Please enter the amount received.",
+    "잔액이 남아 있는 차량이 없어요": "No vehicles with remaining balance.",
+    "결제일: 미입력": "Payment date: Not entered",
+    "이미 등록된 컨테이너예요": "This container is already registered.",
+    "중복 컨테이너 확인": "Duplicate container",
+    "그래도 추가": "Add anyway",
+    "추가하지 못했어요.": "Failed to add. Please try again.",
+    "추가 오류: 알 수 없는 오류": "Add error: Unknown error. Please try again.",
+    "말소 요청 등록": "Add deregistration",
+    "컨테이너 번호": "Container No.",
+    "대당 금액": "Amount per vehicle",
+    "시트 맨 아래에 추가": "Add to sheet bottom",
+    "컨테이너와 차량을 넣어 주세요": "Please enter a container and vehicle(s).",
+    "대당 금액에는 숫자를 입력해 주세요": "Please enter a number for amount per vehicle.",
+    "결제 처리": "Pay",
+    "차량 정보 없는 줄": "Rows without vehicle",
+    "청구": "Billed",
+    "결제완료": "Paid",
+    "말소 서류 미입력": "Dereg. docs missing",
+    "미결제": "Unpaid",
+    "수정": "Edit",
+    "넘버 · 말소일": "Plate No. · Dereg. date",
+    "금액 · 결제": "Amount · Paid",
+    "list 시트 읽는 중…": "Reading list sheet…",
+    "list 시트를 읽지 못했어요. \"시트 다시 읽기\"를 눌러 주세요.": "Failed to read list sheet. Please click \"Reload sheet\".",
+    "서류 미입력": "Docs missing",
+    "해당하는 말소 건이 없어요": "No matching deregistration records.",
+    "최근 60묶음만 보여요. 검색으로 좁혀 주세요.": "Showing latest 60 groups only. Use search to narrow down.",
+    "읽는 중…": "Reading…",
+    "말소 자료를 읽지 못했어요.": "Failed to read deregistration data. Please reload.",
+    "list 시트를 읽지 못했어요.": "Failed to read list sheet. Please reload.",
+    "복사할 문구가 없어요.": "No text to copy.",
+    "복사했어요": "Copied",
+    "품목 합계가 품목 금액과 달라요 — 확인 필요": "Item sum does not match item total — please check.",
+    "(이름 없음)": "(No name)",
+    "쇼링 완료 전이거나 쇼링비 미입력 — 확인 후 회신": "Shoring not done or Shoring fee not entered — check and reply.",
+    "발행됨": "Issued",
+    "아직 안 됨": "Not yet",
+    "확인 필요 (컨테이너 시트에 없음)": "Check needed (not in container sheet)",
+    "이 건 운임:": "Freight for this:",
+    "EN 복사": "Copy EN",
+    "FR 복사": "Copy FR",
+    "컨테이너번호를 입력해 주세요.": "Please enter a container number.",
+    "새로 읽는 중…": "Reloading…",
+    "조회 중…": "Looking up…",
+    "조회 중 오류가 났어요.": "An error occurred during lookup. Please try again.",
+    "포트 목록을 불러오지 못했어요.": "Failed to load port list. Please try again.",
+    "운임표를 다시 읽었어요": "Freight table reloaded.",
+    "운임표를 다시 읽지 못했어요.": "Failed to reload freight table. Please try again.",
+    "판매가(USD)": "Selling (USD)",
+    "구분": "Type",
+    "운임표에 없어요. 바이어에게는 \"확인 후 회신드리겠습니다\".": "Not in freight table. Reply to Buyer: \"We will check and get back to you.\"",
+    "운임표에 없어요. 바이어에게는 \"확인 후 회신드리겠습니다\". 문의 로그에 남겼어요.": "Not in freight table. Reply to Buyer: \"We will check and get back to you.\" Logged in inquiry log.",
+    "운임 조회 중 오류가 났어요.": "Error looking up Freight. Please try again.",
+    "질문을 입력해 주세요.": "Please enter a question.",
+    "기록했어요": "Logged.",
+    "기록을 저장하지 못했어요.": "Failed to save log. Please try again.",
+    "저장 중 오류가 났어요.": "An error occurred while saving. Please try again.",
+    "변경 모드를 끝냈어요": "Exited change mode.",
+    "변경 모드": "Change mode",
+    "변경 취소": "Cancel change",
+    "작업 전 부킹 불러오는 중…": "Loading pending bookings…",
+    "오늘 이후 작업 전 부킹이 없어요.": "No pending bookings from today onward.",
+    "변경 중 ·": "Changing ·",
+    "변경 중": "Changing",
+    "부킹 등록 중이에요. 잠시만 기다려 주세요.": "Registering booking. Please wait.",
+    "부킹 목록을 불러오지 못했어요.": "Failed to load booking list. Please try again.",
+    "바이어 다시 불러오기": "Reload buyers",
+    "바이어 없이": "No buyer",
+    "바이어 불러오는 중…": "Loading buyers…",
+    "최근 바이어": "Recent buyers",
+    "최근 바이어 기록이 없어요. 이름이나 번호 뒷자리로 검색해 주세요.": "No recent buyers. Search by name or last digits of phone.",
+    "일치하는 바이어가 없어요.": "No matching buyers.",
+    "+ 새 바이어로 등록": "+ Add new buyer",
+    "비슷한 바이어 찾는 중…": "Checking similar buyers…",
+    "바이어 검색 중 오류가 났어요.": "Error searching buyers. Please try again.",
+    "이 바이어예요": "This buyer",
+    "새 바이어 등록": "Add new buyer",
+    "한글 이름": "Korean name",
+    "예: 홍길동": "e.g., 홍길동",
+    "영문 이름": "English name",
+    "예: Gildong": "e.g., Gildong",
+    "번호": "Phone",
+    "국가/지역 (선택)": "Country/Region (optional)",
+    "예: 가나": "e.g., Ghana",
+    "번호가 있어야 같은 바이어를 찾을 수 있어요": "Phone number is needed to detect duplicate buyers.",
+    "저장될 이름:": "Name to save:",
+    "확인 중…": "Checking…",
+    "확인": "Check",
+    "다시 입력": "Re-enter",
+    "이 바이어로 견적": "Quote buyer",
+    "다른 사람이에요 (같은 번호로 새로 등록)": "Different person (add new with same phone)",
+    "혹시 이 바이어인가요?": "Did you mean this buyer?",
+    "아니요, 새 바이어예요": "No, new buyer",
+    "추가": "Add",
+    "이름을 넣어 주세요": "Please enter a name.",
+    "중복 확인 중 오류가 났어요.": "Error checking duplicates. Please try again.",
+    "별칭 저장 중 오류가 났어요.": "Error saving alias. Please try again.",
+    "새 바이어를 저장하지 못했어요.": "Failed to save new buyer. Please try again.",
+    "바이어 저장 중 오류가 났어요.": "Error saving buyer. Please try again.",
+    "기한 지난 운임": "Expired freight",
+    "곧 시작할 운임": "Upcoming freight",
+    "특가": "Special",
+    "일반": "Standard",
+    "1,000~20,000 사이 정수로 넣어 주세요": "Enter a whole number between 1,000 and 20,000.",
+    "바잉가보다 낮아요": "Below Buying price",
+    "칸을 벗어나면 확정 문자를 다시 만들어요": "Leave the field to refresh confirmation text.",
+    "접기": "Collapse",
+    "작업일을 골라 주세요": "Please pick a Loading date.",
+    "다른 날": "Other date",
+    "변경 선택 (선사 · 포워딩)": "Select change (Carrier · Forwarder)",
+    "확정 선택 (선사 · 포워딩)": "Select to confirm (Carrier · Forwarder)",
+    "대수": "Qty",
+    "확정할 수 있는 유효 운임이 없어요.": "No valid Freight available to confirm.",
+    "✓ 선택": "✓ Selected",
+    "문구에 들어감": "In quote",
+    "써티": "Cert.",
+    "바잉 - ·": "Buying - ·",
+    "바잉 -": "Buying -",
+    "변경 문자 만드는 중…": "Building change message…",
+    "확정 문자 만드는 중…": "Building confirmation message…",
+    "부킹 변경 중…": "Updating booking…",
+    "부킹 등록 중…": "Registering booking…",
+    "변경됨 ✓ 완료": "Updated ✓ Done",
+    "확정됨 ✓ 완료": "Confirmed ✓ Done",
+    "복사하고 변경 저장": "Copy & save change",
+    "복사하고 확정·부킹 등록": "Copy, confirm & book",
+    "이미 저장된 확정이에요 (단톡방에 다시 올리지 않음)": "Already confirmed & saved (not re-posted to group chat).",
+    "✓ 부킹 변경됨": "✓ Booking updated",
+    "✓ 단톡방에 올림": "✓ Posted to group chat",
+    "변경 문자 미리보기": "Change message preview",
+    "확정 문자 미리보기": "Confirmation message preview",
+    "저장하면 부킹 단톡방에는 아래 짧은 문자로 올라가요": "When saved, the short message below is posted to the booking group chat.",
+    "짧은 문자": "Short message",
+    "짧은 문자 복사": "Copy short msg",
+    "연락처 찾는 중…": "Finding contact…",
+    "직접 입력한 바이어라 연락처 줄 없이 복사돼요": "Manually entered Buyer — copied without phone line.",
+    "연락처를 못 불러왔어요. 연락처 줄 없이 복사돼요": "Failed to load contact. Copied without phone line.",
+    "목록에 연락처가 없어요. 연락처 줄 없이 복사돼요": "No contact on file. Copied without phone line.",
+    "부킹 요청 문구": "Booking request message",
+    "확정 전 · 단톡방용": "Before confirm · Group chat",
+    "확정 전": "Before confirm",
+    "단톡방용": "Group chat",
+    "부킹 요청 복사": "Copy booking req",
+    "바이어 선호 선사": "Buyer's preferred carrier",
+    "유효기간": "Valid until",
+    "표시": "Tags",
+    "확인 표": "Rate table",
+    "줄을 눌러 선택": "Click a row to select",
+    "To: 없음 ✎": "To: None ✎",
+    "바잉가·프로핏 표시 ✓": "Show Buying·Profit ✓",
+    "바잉가·프로핏 표시": "Show Buying·Profit",
+    "To (문구 표시 이름)": "To (display name in quote)",
+    "비우면 To 줄 생략": "Leave blank to omit To line",
+    "최저가로": "Lowest",
+    "직접 입력": "Custom",
+    "셀링가 USD": "Selling USD",
+    "(표 -)": "(Table -)",
+    "원래대로": "Reset",
+    "④ 견적 문구": "④ Quote message",
+    "작업일에 딱 맞는 운임이 없어요. 위 확인 표에서 줄을 누르면 문구가 만들어져요": "No Freight matches the Loading date. Click a row in the rate table above to generate a quote.",
+    "복사": "Copy",
+    "부킹 확정 닫기 ▴": "Close confirm ▴",
+    "부킹 확정 ▾": "Confirm booking ▾",
+    "데이터를 불러오지 못했어요.": "Failed to load data. Please try again.",
+    "저장 안 함": "Not saved",
+    "복사할 견적 문구가 없어요.": "No quote text to copy.",
+    "확정 문구를 만들지 못했어요.": "Could not build confirmation text. Please try again.",
+    "확정 문구를 만들지 못했어요": "Could not build confirmation text. Please try again.",
+    "확정 미리보기 중 오류가 났어요.": "Error generating confirmation preview. Please try again.",
+    "확정할 문구가 없어요.": "No text to confirm.",
+    "확정 저장했어요": "Confirmation saved.",
+    "확정을 저장하지 못했어요.": "Failed to save confirmation. Please try again.",
+    "확정 저장 실패: 오류": "Confirmation save failed: Error. Please try again.",
+    "바이어 목록을 불러오지 못했어요.": "Failed to load Buyer list. Please try again.",
+    "확정 저장 중이에요. 잠시만 기다려 주세요.": "Saving confirmation. Please wait.",
+    "견적 화면을 불러오지 못했어요.": "Failed to load quote screen. Please try again.",
+    "컨테이너번호 입력 전 — 부킹 보드에서 확인": "Container No. not entered yet — check on Booking board.",
+    "바이어·도착항을 먼저 골라 주세요": "Please select a Buyer and Destination port first.",
+    "부킹 요청 복사했어요": "Booking request copied.",
+    "짧은 문자 복사했어요": "Short message copied.",
+    "컨테이너번호가 아직 입력되지 않았습니다.": "Container number has not been entered yet.",
+    "새로고침 실패: 열쇠를 확인해 주세요": "Refresh failed: Please check your access key.",
+    "새로고침 실패: 데이터를 불러오지 못했습니다.": "Refresh failed: Could not load data. Please try again.",
+    "최신 데이터로 바꿨어요": "Updated with latest data.",
+    "새로고침 실패: 알 수 없는 오류": "Refresh failed: Unknown error. Please try again.",
+    "서버 연결을 찾을 수 없습니다.": "Server connection not found. Please reload the page.",
+    "선적완료": "Shipped",
+    "운항중": "In transit",
+    "환적중": "Transshipping",
+    "도착": "Arrived",
+    "픽업": "Picked up",
+    "정산 · 장부": "Settlement · Ledger",
+    "정산": "Settlement",
+    "장부": "Ledger",
+    "기준 정보": "Master data",
+    "수금 · 잔액": "Collection · Balance",
+    "쇼링비 지불 확인": "Shoring fee payment",
+    "운임 확인": "Freight check",
+    "차량 · 쇼링리스트": "Vehicles · Shoring list",
+    "면장 요청": "Request export decl.",
+    "SR 만들기": "Create SR",
+    "추적 · 바이어 링크": "Tracking · Buyer link",
+    "추적": "Tracking",
+    "바이어 링크": "Buyer link",
+    "받음": "Received",
+    "서류제출완료": "Docs submitted",
+    "서류제출": "Docs submitted",
+    "서류": "Docs",
+    "선적 · 운항": "Shipped · Sailing",
+    "선적": "Shipped",
+    "운항": "Sailing",
+    "작업": "Loading",
+    "내일 작업 · 배차 안 됨": "Tomorrow's loading · Not dispatched",
+    "배차 안 됨": "Not dispatched",
+    "다음 근무일 예비 부킹·부킹 상태": "Next business day Pre-booking / Booked",
+    "SR 만들 차례": "Create SR",
+    "면장 받음 · SR 작성": "Export declaration received · Draft SR",
+    "면장 받음": "Export declaration received",
+    "SR 작성": "Draft SR",
+    "면장 대기": "Awaiting export declaration",
+    "반입했는데 면장 칸 빈칸": "Gated in, Export declaration blank",
+    "체크비엘 받기": "Receive Check B/L",
+    "반입·출항했는데 CHK BL 미수신": "Gated in / departed, Check B/L not received",
+    "체크비엘 확인·출력": "Check & print Check B/L",
+    "초안 B/L 확인 · 바이어 전달": "Review draft B/L · Send to Buyer",
+    "초안 B/L 확인": "Review draft B/L",
+    "바이어 전달": "Send to Buyer",
+    "인보이스 만들 차례": "Create Invoice",
+    "출고 건 인보이스 작성": "Draft Invoice for Gated out containers",
+    "컨테이너번호 없음": "Missing container No.",
+    "출고됐는데 번호 미입력": "Gated out without container No.",
+    "사진 번호 확인": "Check photo number",
+    "번호 못 찾음 · 저장 실패 건": "Number not found · Save failed",
+    "번호 못 찾음": "Number not found",
+    "저장 실패 건": "Save failed",
+    "ETA 바뀜": "ETA changed",
+    "최근 7일 변경 · 바이어 안내 필요": "Changed in last 7 days · Notify Buyer",
+    "최근 7일 변경": "Changed in last 7 days",
+    "바이어 안내 필요": "Notify Buyer",
+    "인보이스·수금 — 차장님 앱": "Invoice · Collection — Shoring app",
+    "선적 이후 정산·수금 업무는 차장님 앱에서 진행합니다.": "Handle post-shipment settlement and Collection in Shoring app.",
+    "서류(면장·SR·체크비엘) — 차장님 앱": "Docs (Export declaration · SR · Check B/L) — Shoring app",
+    "출고 완료. 면장·SR·체크비엘 서류는 차장님 앱에서 진행합니다.": "Gated out. Handle Export declaration, SR, and Check B/L in Shoring app.",
+    "부킹 보드에서 진행": "Proceed on Booking board",
+    "현재 상태: 예비 부킹. 배차·작업·출고를 부킹 보드에서 진행합니다.": "Current status: Pre-booking. Handle dispatch, loading, and gate-out on Booking board.",
+    "현재 상태: 부킹. 배차·작업·출고를 부킹 보드에서 진행합니다.": "Current status: Booked. Handle dispatch, loading, and gate-out on Booking board.",
+    "현재 상태: 배차. 배차·작업·출고를 부킹 보드에서 진행합니다.": "Current status: Dispatched. Handle dispatch, loading, and gate-out on Booking board.",
+    "현재 상태: 입고/작업중. 배차·작업·출고를 부킹 보드에서 진행합니다.": "Current status: Loading. Handle dispatch, loading, and gate-out on Booking board.",
+    "현재 상태: 출고. 배차·작업·출고를 부킹 보드에서 진행합니다.": "Current status: Gated out. Handle dispatch, loading, and gate-out on Booking board.",
+    "현재 상태: 미확인. 배차·작업·출고를 부킹 보드에서 진행합니다.": "Current status: Unknown. Handle dispatch, loading, and gate-out on Booking board.",
+    "컨사이니 인계": "Consignee handover",
+    "빈 컨테이너 반납": "Empty return",
+    "아직": "Not yet",
+    "확인 안 됨": "Not verified",
+    "나옴": "Released",
+    "날짜 모름": "Date unknown",
+    "제안 종류를 선택해 주세요.": "Please select a suggestion type.",
+    "잠시 후 다시 시도해 주세요.": "Please try again in a moment.",
+    "알 수 없는 처리예요.": "Unknown action. Please refresh and try again.",
+    "제안을 찾지 못했어요. 새로고침해 주세요.": "Suggestion not found. Please refresh.",
+    "이유는 300자까지 쓸 수 있어요.": "Reason can be up to 300 characters.",
+    "제안 탭의 머리글을 찾지 못했어요.": "Headers missing in the suggestions tab. Please check the sheet.",
+    "그 사이 제안 목록이 바뀌었어요. 다시 눌러 주세요.": "The suggestion list changed in the meantime. Please try again.",
+    "list 시트에 Sheet1 탭이 없어요": "Sheet1 tab is missing in the list sheet. Please check sheet settings.",
+    "list 시트를 열지 못했어요. 권한과 시트 설정을 확인해 주세요.": "Could not open the list sheet. Please check permissions and sheet settings.",
+    "말소 쓰기가 꺼져 있어요": "Deregistration editing is turned off.",
+    "잘못된 행 번호예요": "Invalid row number. Please reload the sheet.",
+    "저장할 값이 올바르지 않아요": "Invalid value to save. Please check your input.",
+    "결제일 형식이 잘못됐어요 (예: 12/15)": "Invalid Payment date format (e.g., 12/15).",
+    "발행일 형식이 잘못됐어요 (예: 12/15)": "Invalid Issue date format (e.g., 12/15).",
+    "최초등록일 형식이 잘못됐어요 (예: 12/15)": "Invalid First reg. date format (e.g., 12/15).",
+    "말소일 형식이 잘못됐어요 (예: 12/15)": "Invalid Dereg. date format (e.g., 12/15).",
+    "발급일 형식이 잘못됐어요 (예: 12/15)": "Invalid Issued date format (e.g., 12/15).",
+    "다른 저장이 진행 중이에요. 잠시 후 다시 해 주세요": "Another save is in progress. Please try again in a moment.",
+    "결제 칸에 숫자를 입력해 주세요": "Please enter a number in Paid.",
+    "금액 칸에 숫자를 입력해 주세요": "Please enter a number in Amount.",
+    "마일리지 칸에 숫자를 입력해 주세요": "Please enter a number in Mileage.",
+    "list 시트에 저장하지 못했어요. 권한과 시트 설정을 확인해 주세요.": "Could not save to the list sheet. Please check permissions and sheet settings.",
+    "결제를 반영할 줄이 없어요": "No rows to apply payment to.",
+    "받은 금액을 올바르게 입력해 주세요": "Please enter a valid received amount.",
+    "잘못된 줄 정보예요": "Invalid row data. Please reload the sheet.",
+    "중복된 행이 포함되어 있어요": "Duplicate rows included. Please reload and try again.",
+    "결제일 형식이 잘못됐어요": "Invalid Payment date format.",
+    "결제를 시트에 반영하지 못했어요. 권한과 시트 설정을 확인해 주세요.": "Could not apply payment to the sheet. Please check permissions and sheet settings.",
+    "컨테이너 번호를 넣어 주세요": "Please enter a container number.",
+    "차량을 한 대 이상 넣어 주세요": "Please enter at least one vehicle.",
+    "4000행을 넘어 추가할 수 없어요": "Cannot add past row 4000. Please contact an admin.",
+    "시트 행이 모자라요. 시트 맨 아래에 빈 행을 늘린 뒤 다시 해 주세요": "Not enough rows in the sheet. Add blank rows at the bottom and try again.",
+    "list 시트에 추가하지 못했어요. 권한과 시트 설정을 확인해 주세요.": "Could not add to the list sheet. Please check permissions and sheet settings.",
+    "조회 시트가 아직 없어요 (infoSetup 먼저)": "Lookup sheet is not set up yet (run infoSetup first).",
+    "처리 중 오류가 발생했어요": "An error occurred while processing. Please try again.",
+    "운임표를 읽지 못했어요 (관리자 확인 필요)": "Could not read freight table (admin check needed).",
+    "도착항을 넣어 주세요": "Please enter a Destination port.",
+    "컨테이너 번호를 4자 이상 넣어 주세요": "Please enter at least 4 characters of the container number.",
+    "문의 로그 기록이 혼잡해요. 잠시 후 다시 시도해 주세요.": "Inquiry log is busy. Please try again in a moment.",
+    "도착항을 선택해 주세요": "Please select a Destination port.",
+    "작업일 형식이 올바르지 않아요 (yyyy-MM-dd)": "Invalid Loading date format (yyyy-MM-dd).",
+    "오늘 이전 날짜로는 바꿀 수 없어요": "Cannot change to a date before today.",
+    "바뀐 게 없어요": "No changes made.",
+    "셀링가는 1,000~20,000 사이 정수로 넣어 주세요": "Selling must be a whole number between 1,000 and 20,000.",
+    "변경 모드에서는 셀링가를 바꿀 수 없어요": "Cannot change Selling in change mode.",
+    "선사를 선택해 주세요": "Please select a Carrier.",
+    "이미 작업이 시작됐거나 없는 부킹이에요": "Loading has already started or this booking does not exist.",
+    "다른 작업이 길어지고 있어요. 잠시 뒤 다시 저장해 주세요": "Another task is taking a while. Please try saving again shortly.",
+    "저장할 운임이 없어요. [다시 읽기] 후 다시 해 주세요.": "No Freight to save. Click [Reload] and try again.",
+    "확정 저장이 혼잡해요. 잠시 후 다시 시도해 주세요.": "Confirmation save is busy. Please try again in a moment.",
+    "단톡방 전송 실패 — 부킹은 바뀌지 않았어요. 잠시 뒤 다시 저장해 주세요": "Group chat send failed — booking was not changed. Please try saving again shortly.",
+    "단톡방 전송 실패 — 부킹은 만들어지지 않았어요. 잠시 뒤 다시 저장해 주세요": "Group chat send failed — booking was not created. Please try saving again shortly.",
+    "다른 작업이 길어지고 있어요": "Another task is taking a while. Please try again shortly.",
+    "부킹 변경 실패": "Booking update failed. Please try again.",
+    "잘못된 저장 요청이에요": "Invalid save request.",
+    "기존 바이어를 선택해 주세요": "Please select an existing Buyer.",
+    "바이어 저장이 혼잡해요. 잠시 후 다시 시도해 주세요.": "Buyer save is busy. Please try again in a moment.",
+    "기준일 형식이 올바르지 않아요 (yyyy-MM-dd)": "Invalid reference date format (yyyy-MM-dd).",
+    "차량 한 줄에 한 대 (예: I30 2016 KMHDC51DP8U099179)": "One vehicle per line (e.g., I30 2016 KMHDC51DP8U099179)",
+    "예: 010-1234-5678": "e.g., 010-1234-5678",
+    "이유:": "Reason:"
+  };
+
+  var PT = [
+    ["차장님 앱 · {x}","Shoring app · {1}"],
+    ["특가 · {x} 결제","Special · Pay at {1}"],
+    ["지금 할 일 · {x}","Next step · {1}"],
+    ["{x} 퍼스트{n}","{1} First {2}"],
+    ["전체 {n}","All {1}"],
+    ["미결제 {n}","Unpaid {1}"],
+    ["서류 미입력 {n}","Docs missing {1}"],
+    ["차량 정보 없는 줄 {n}","Rows without vehicle {1}"],
+    ["{n}/{n}(일)","{1}/{2} (Sun)"],
+    ["{n}/{n}(월)","{1}/{2} (Mon)"],
+    ["{n}/{n}(화)","{1}/{2} (Tue)"],
+    ["{n}/{n}(수)","{1}/{2} (Wed)"],
+    ["{n}/{n}(목)","{1}/{2} (Thu)"],
+    ["{n}/{n}(금)","{1}/{2} (Fri)"],
+    ["{n}/{n}(토)","{1}/{2} (Sat)"],
+    ["이 시스템 (여기서) {n}","This system (here) {1}"],
+    ["준비 중 {n}","Coming soon {1}"],
+    ["차장님 앱 {n}","Shoring app {1}"],
+    ["차장님 앱 [{x}]에서 {x} 여는 중 (번호도 복사됨)","Opening {2} in Shoring app [{1}] (number copied)"],
+    ["차장님 앱 [{x}]에서 {x} 여는 중","Opening {2} in Shoring app [{1}]"],
+    ["차장님 앱에서 {x} 여는 중 (번호도 복사됨)","Opening {1} in Shoring app (number copied)"],
+    ["차장님 앱에서 {x} 여는 중","Opening {1} in Shoring app"],
+    ["차장님 앱 [{x}] 여는 중","Opening Shoring app [{1}]"],
+    ["차장님 앱 › {x}","Shoring app › {1}"],
+    ["주소 설정 전 ({x})","URL not configured ({1})"],
+    ["내 정보: 조회 ({x})","My info: View ({1})"],
+    ["내 정보: {x}","My info: {1}"],
+    ["최근 제안 (접수 {n})","Recent suggestions ({1} open)"],
+    ["이유: {x}","Reason: {1}"],
+    ["사진 {n}장","Photos ({1})"],
+    ["변경: {x}","Changed: {1}"],
+    ["바이어: {x}","Buyer: {1}"],
+    ["포트: {x}","Port: {1}"],
+    ["선사: {x}","Carrier: {1}"],
+    ["포워딩: {x}","Forwarder: {1}"],
+    ["‘{x}’로 찾은 건이 없습니다","No results for ‘{1}’"],
+    ["list 시트 {n}행부터 {n}대 추가했어요","Added {2} vehicles from row {1} in list sheet."],
+    ["list 시트 {n}행을 저장했어요","Saved row {1} in list sheet."],
+    ["list 시트 {n}행을 고칩니다","Editing row {1} in list sheet"],
+    ["그래도 list 시트 맨 아래에 {n}줄을 추가할까요?","Add {1} rows to the bottom of list sheet anyway?"],
+    ["list 시트 맨 아래에 {n}줄을 추가합니다","Adding {1} rows to the bottom of list sheet"],
+    ["시트에 저장 ({n}행)","Save to sheet (row {1})"],
+    ["{x} {n}대에 {x} 결제를 반영합니다","Applying {3} payment to {2} vehicles in {1}"],
+    ["{n}대 결제 반영했어요","Applied payment to {1} vehicles."],
+    ["남은 {x}은 반영 안 됨","Remaining {1} not applied"],
+    ["{x} 말소비 결제","{1} deregistration fee payment"],
+    ["결제일: {x}","Payment date: {1}"],
+    ["대당 {x}","{1}/vehicle"],
+    ["발행 {x}","Issued {1}"],
+    ["결제완료 {x}","Paid {1}"],
+    ["잔액 {x}","Balance {1}"],
+    ["결제 {x}","Paid {1}"],
+    ["읽은 시각 {x}","Read at {1}"],
+    ["\"{x}\" 기록이 없어요. 바이어에게는 \"확인 후 회신드리겠습니다\"로 답하세요. 문의 로그에 남겼어요.","No record for \"{1}\". Reply to Buyer: \"We will check and get back to you.\" Logged in inquiry log."],
+    ["\"{x}\" 기록이 없어요. 바이어에게는 \"확인 후 회신드리겠습니다\"로 답하세요.","No record for \"{1}\". Reply to Buyer: \"We will check and get back to you.\""],
+    ["영어 이름 없는 품목: {x} — 바이어 문구에는 '확인 후 회신'으로 나가요","Items without English name: {1} — buyer message will say 'check and reply'"],
+    ["쇼링비 {x} = 총 {x}원","Shoring fee {1} = Total {2} KRW"],
+    ["바이어(참고): {x}","Buyer (ref.): {1}"],
+    ["작업일 {x}","Loading date {1}"],
+    ["부킹 {x}","Booking {1}"],
+    ["원본 읽은 시각: {x}","Source read at: {1}"],
+    ["운임표를 다시 읽었어요 ({n}건)","Freight table reloaded ({1} rates)."],
+    ["현재 운임은 아직 정해지지 않았습니다. 직전 운임은 {x}입니다 ({x})","Current Freight is not set yet. Previous Freight was {1} ({2})."],
+    ["현재 운임은 아직 정해지지 않았습니다. 직전 운임은 {x}입니다","Current Freight is not set yet. Previous Freight was {1}."],
+    ["목록에 새 바이어 \"{x}\" (번호 …{x})를 추가할까요? 텔레그램 부킹 등록 때도 이 이름을 씁니다.","Add new Buyer \"{1}\" (phone …{2}) to the list? This name is also used for Telegram booking."],
+    ["목록에 새 바이어 \"{x}\"를 추가할까요? 텔레그램 부킹 등록 때도 이 이름을 씁니다.","Add new Buyer \"{1}\" to the list? This name is also used for Telegram booking."],
+    ["이 번호는 이미 {x} 외 {n}명 바이어 번호예요","This phone belongs to {1} and {2} other buyer(s)."],
+    ["이 번호는 이미 {x} 바이어 번호예요","This phone already belongs to Buyer {1}."],
+    ["\"{x}\" 이름으로 견적만 쓰기 (저장 안 함)","Quote only as \"{1}\" (not saved)"],
+    ["이미 있는 바이어예요: {x}","Buyer already exists: {1}"],
+    ["국가/지역: {x}","Country/Region: {1}"],
+    ["{x}에 별칭 \"{x}\"·연락처 추가","Added alias \"{2}\" & phone to {1}"],
+    ["{x}에 별칭 \"{x}\" 추가","Added alias \"{2}\" to {1}"],
+    ["{x}에 연락처 추가","Added phone to {1}"],
+    ["새 바이어 등록: {x}","New Buyer added: {1}"],
+    ["{x} 선택","Selected {1}"],
+    ["{x}: 고른 {x} 운임이 없어져 최저가로 돌아갔어요","{1}: selected {2} Freight is unavailable; reverted to lowest."],
+    ["바잉가보다 낮아요 (바잉 {x})","Below Buying price (Buying {1})"],
+    ["{n}/{n}까지 운임","Freight until {1}/{2}"],
+    ["{n}/{n}부터 운임","Freight from {1}/{2}"],
+    ["특가 (결제지 {x})","Special (pay at {1})"],
+    ["특가 ({x})","Special ({1})"],
+    ["{x} 먼저 ({n}건)","{1} first ({2})"],
+    ["{x} 먼저","{1} first"],
+    ["전체 ({n}건)","All ({1})"],
+    ["오늘 {x}","Today {1}"],
+    ["지금 {x}","Current {1}"],
+    ["바잉 {x} ·","Buying {1} ·"],
+    ["바잉 {x}","Buying {1}"],
+    ["프로핏 {x}","Profit {1}"],
+    ["변경됨 ✓ {x}","Updated ✓ {1}"],
+    ["확정됨 ✓ {x}","Confirmed ✓ {1}"],
+    ["예비 부킹 {n}건","{1} Pre-booking(s)"],
+    ["{x} 결제","Pay at {1}"],
+    ["· 기준 {x}","· As of {1}"],
+    ["기준 {x}","As of {1}"],
+    ["선택 반영: {x}","Selected: {1}"],
+    ["운임 읽은 시각 {x}","Freight read at {1}"],
+    ["운임 {x}","Freight {1}"],
+    ["{n}개 조합","{1} options"],
+    ["{n}월 {n}일 (일)","{1}/{2} (Sun)"],
+    ["{n}월 {n}일 (월)","{1}/{2} (Mon)"],
+    ["{n}월 {n}일 (화)","{1}/{2} (Tue)"],
+    ["{n}월 {n}일 (수)","{1}/{2} (Wed)"],
+    ["{n}월 {n}일 (목)","{1}/{2} (Thu)"],
+    ["{n}월 {n}일 (금)","{1}/{2} (Fri)"],
+    ["{n}월 {n}일 (토)","{1}/{2} (Sat)"],
+    ["현재 상태: {x}. 배차·작업·출고를 부킹 보드에서 진행합니다.","Current status: {1}. Handle dispatch, loading, and gate-out on Booking board."],
+    ["{x} 형식이 잘못됐어요 (예: 12/15)","Invalid format for {1} (e.g., 12/15)."],
+    ["{x} 칸에 숫자를 입력해 주세요","Please enter a number in {1}."],
+    ["{x} 시트 ID가 아직 설정되지 않았어요","{1} sheet ID is not configured yet. Please contact an admin."],
+    ["{x} 시트를 열지 못했어요. 권한과 설정을 확인해 주세요.","Could not open {1} sheet. Please check permissions and settings."],
+    ["{x} 시트에 {x} 탭이 없어요 (infoSetup 먼저)","Tab {2} is missing in {1} sheet (run infoSetup first)."],
+    ["{x} 시트에 {x} 탭이 없어요","Tab {2} is missing in {1} sheet."],
+    ["{x} 탭이 없어요","Tab {1} is missing. Please check the sheet."],
+    ["{x} 탭 머리글이 없어요","Headers are missing in tab {1}."],
+    ["{x} 탭 머리글 확인 필요: {x}","Check headers in tab {1}: {2}"],
+    ["{x} 탭 머리글 없음: {x}","Missing headers in tab {1}: {2}"],
+    ["{x} 특가 머리글 없음: {x}","Missing special-rate headers in {1}: {2}"],
+    ["{x} 머리글 없음: {x}","Missing headers in {1}: {2}"],
+    ["{x} B2 마진이 숫자가 아니에요","Margin in {1} B2 is not a number. Please check the sheet."],
+    ["{x} B9 초과 요금이 숫자가 아니에요","Surcharge in {1} B9 is not a number. Please check the sheet."],
+    ["목록에서 바이어를 찾지 못했어요: {x}","Buyer not found in list: {1}"],
+    ["확정 저장 실패: {x}","Confirmation save failed: {1}"],
+    ["새로 읽기 실패: {x}","Reload failed: {1}"],
+    ["다시 읽기 실패: {x}","Reload failed: {1}"],
+    ["새로고침 실패: {x}","Refresh failed: {1}"],
+    ["부킹 변경 실패: {x}","Booking update failed: {1}"],
+    ["부킹 등록 실패: {x}","Booking registration failed: {1}"],
+    ["불러오기 오류: {x}","Load error: {1}"],
+    ["저장 오류: {x}","Save error: {1}"],
+    ["검색 오류: {x}","Search error: {1}"],
+    ["결제 오류: {x}","Payment error: {1}"],
+    ["추가 오류: {x}","Add error: {1}"],
+    ["저장 실패: {x}","Save failed: {1}"],
+    ["결과 {n}건 보기","View {1} results"],
+    ["결과 {n}건","{1} results"],
+    ["(표 ${n})","(Table ${1})"],
+    ["(표 {n})","(Table {1})"],
+    ["{x} {n}회","{1} ({2}×)"],
+    ["{n}건","{1} items"],
+    ["{n}대","{1} cars"],
+    ["{n}줄","{1} rows"]
+  ];
+
+  // 같은 한글이 자리에 따라 다른 뜻일 때: [이 요소(또는 그 바깥), {한글: 영어}] — 번역표보다 먼저 봄
+  var CX = [
+    ['.tag,[data-fstage],#findActive', { '취소': 'Cancelled', '조회': 'Look up' }],
+    ['[data-tab="booking"]', { '부킹': 'Booking' }],
+    ['#sgRecent em', { '반려': 'Rejected' }],
+    ['#meBody', { '조회': 'View only' }]
+  ];
+
+  var KEY_LANG = 'fsLang';
+  var KEY_DIRTY = 'fsLangDirty';
+  var ATTRS = ['placeholder', 'title', 'aria-label'];
+  var SKIP_TAGS = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, PRE: 1 };
+  var HAS_KO = /[\uAC00-\uD7A3\u3131-\u318E\u1100-\u11FF]/;
+  var EDGE_WS = /^(\s*)([\s\S]*?)(\s*)$/;
+  var MULTI_WS = /\s+/g;
+  var ESCAPE_RE = /[.*+?^${}()|[\]\\]/g;
+  var TOKEN_RE = /\{([nx])\}/g;
+  var PLACEHOLDER_RE = /\{(\d+)\}/g;
+  var CACHE_MAX = 3000;
+  var MAX_DEPTH = 4;
+
+  var cache = new Map();
+  var textMap = new WeakMap();
+  var attrMap = new WeakMap();
+  var listeners = [];
+  var curLang = 'ko';
+  var pickedThisSession = false;
+  var dirtyVal = '';
+  var observer = null;
+  var observing = false;
+
+  function normLang(v) {
+    return (v === 'ko' || v === 'en') ? v : '';
+  }
+
+  function lsGet(k) {
+    try { return window.localStorage.getItem(k); } catch (e) { return null; }
+  }
+
+  function lsSet(k, v) {
+    try { window.localStorage.setItem(k, v); } catch (e) {}
+  }
+
+  function lsDel(k) {
+    try { window.localStorage.removeItem(k); } catch (e) {}
+  }
+
+  function escapeRe(s) {
+    return s.replace(ESCAPE_RE, '\\$&');
+  }
+
+  var PT_COMP = [];
+  (function compilePatterns() {
+    for (var i = 0; i < PT.length; i++) {
+      var item = PT[i];
+      if (!item || typeof item[0] !== 'string' || typeof item[1] !== 'string') continue;
+      var src = item[0].trim().replace(MULTI_WS, ' ');
+      var kinds = [];
+      var reStr = '^';
+      var last = 0;
+      var m;
+      TOKEN_RE.lastIndex = 0;
+      while ((m = TOKEN_RE.exec(src)) !== null) {
+        if (m.index > last) reStr += escapeRe(src.slice(last, m.index));
+        kinds.push(m[1]);
+        reStr += (m[1] === 'n') ? '([-0-9,.]+)' : '(.+?)';
+        last = TOKEN_RE.lastIndex;
+      }
+      if (last < src.length) reStr += escapeRe(src.slice(last));
+      reStr += '$';
+      try {
+        PT_COMP.push({ re: new RegExp(reStr), dst: item[1], kinds: kinds, dot: src.indexOf('·') >= 0 });
+      } catch (e) {}
+    }
+  })();
+
+  function cacheSet(k, v) {
+    if (cache.size >= CACHE_MAX && !cache.has(k)) {
+      cache.delete(cache.keys().next().value);
+    }
+    cache.set(k, v);
+  }
+
+  function matchExOrPt(core, depth, state, dotOnly) {
+    if (Object.prototype.hasOwnProperty.call(EX, core)) {
+      return EX[core];
+    }
+    for (var i = 0; i < PT_COMP.length; i++) {
+      var p = PT_COMP[i];
+      if (dotOnly && !p.dot) continue;
+      var m = p.re.exec(core);
+      if (!m) continue;
+      return p.dst.replace(PLACEHOLDER_RE, function (full, idxStr) {
+        var idx = parseInt(idxStr, 10);
+        if (idx < 1 || idx > p.kinds.length) return full;
+        var val = m[idx];
+        if (p.kinds[idx - 1] === 'x') {
+          return trInner(val, depth + 1, state);
+        }
+        return val;
+      });
+    }
+    return null;
+  }
+
+  function splitTr(core, depth, state, needAll) {
+    var parts = core.split(' · ');
+    var any = false;
+    for (var i = 0; i < parts.length; i++) {
+      if (!HAS_KO.test(parts[i])) continue;
+      var pm = matchExOrPt(parts[i], depth, state);
+      if (pm !== null) { parts[i] = pm; any = true; }
+      else if (needAll) return null;
+    }
+    return any ? parts.join(' · ') : null;
+  }
+
+  function trInner(s, depth, state) {
+    if (typeof s !== 'string' || !s) return s;
+    if (!HAS_KO.test(s)) return s;
+    if (depth > MAX_DEPTH) {
+      state.capped = true;
+      return s;
+    }
+
+    var em = EDGE_WS.exec(s);
+    var lead = em[1];
+    var body = em[2];
+    var trail = em[3];
+    var core = body.replace(MULTI_WS, ' ');
+
+    if (cache.has(core)) {
+      var hit = cache.get(core);
+      return (hit === null) ? s : (lead + hit + trail);
+    }
+
+    var localState = { capped: false };
+    // ' · '로 이어진 글은 조각마다 모두 번역될 때만 나눠 씀. 아니면 전체 모양 → 되는 조각만 순서로
+    var hasDot = core.indexOf(' · ') >= 0;
+    var out = matchExOrPt(core, depth, localState, hasDot);
+    if (out === null && hasDot) out = splitTr(core, depth, localState, true);
+    if (out === null && hasDot) out = matchExOrPt(core, depth, localState);
+
+    if (out === null && core.indexOf('· ') === 0) {
+      var rest = trInner(core.slice(2), depth + 1, localState);
+      if (rest !== core.slice(2)) out = '· ' + rest;
+    }
+
+    if (out === null && hasDot) out = splitTr(core, depth, localState, false);
+
+    if (localState.capped) {
+      state.capped = true;
+    } else {
+      cacheSet(core, out);
+    }
+
+    return (out === null) ? s : (lead + out + trail);
+  }
+
+  function tr(s) {
+    return trInner(s, 0, { capped: false });
+  }
+
+  function isSelfSkippedEl(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (SKIP_TAGS[el.tagName]) return true;
+    if (el.hasAttribute && el.hasAttribute('data-noi18n')) return true;
+    if (el.hasAttribute && el.hasAttribute('contenteditable')) {
+      var ce = String(el.getAttribute('contenteditable') || '').toLowerCase();
+      if (ce !== 'false') return true;
+    }
+    return false;
+  }
+
+  function isSkippedEl(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.isContentEditable) return true;
+    var ceResolved = false;
+    for (var cur = el; cur && cur.nodeType === 1; cur = cur.parentNode) {
+      if (SKIP_TAGS[cur.tagName]) return true;
+      if (cur.hasAttribute && cur.hasAttribute('data-noi18n')) return true;
+      if (!ceResolved && cur.hasAttribute && cur.hasAttribute('contenteditable')) {
+        var ce = String(cur.getAttribute('contenteditable') || '').toLowerCase();
+        if (ce !== 'false') return true;
+        ceResolved = true;
+      }
+    }
+    return false;
+  }
+
+  function ensureOptionValue(node) {
+    var parent = node.parentNode;
+    if (parent && parent.nodeType === 1 && parent.tagName === 'OPTION' && !parent.hasAttribute('value')) {
+      parent.setAttribute('value', parent.value);
+    }
+  }
+
+  function trAt(s, el) {
+    if (!HAS_KO.test(s)) return s;
+    var core = s.trim();
+    for (var i = 0; i < CX.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(CX[i][1], core) && el && el.closest && el.closest(CX[i][0])) {
+        return s.replace(core, CX[i][1][core]);
+      }
+    }
+    return tr(s);
+  }
+
+  function applyTextRaw(node, lang) {
+    var cur = node.nodeValue;
+    var rec = textMap.get(node);
+    if (lang === 'en') {
+      if (rec && cur === rec.en) return;
+      if (rec && cur === rec.ko) {
+        if (rec.en !== rec.ko) {
+          ensureOptionValue(node);
+          node.nodeValue = rec.en;
+        }
+        return;
+      }
+      var en = trAt(cur, node.parentNode);
+      if (en !== cur) {
+        ensureOptionValue(node);
+        textMap.set(node, { ko: cur, en: en });
+        node.nodeValue = en;
+      } else if (rec) {
+        textMap.delete(node);
+      }
+    } else {
+      if (!rec) return;
+      if (cur === rec.en) {
+        node.nodeValue = rec.ko;
+      } else if (cur !== rec.ko) {
+        textMap.delete(node);
+      }
+    }
+  }
+
+  function applyTextNode(node, lang) {
+    if (!node || node.nodeType !== 3) return;
+    if (isSkippedEl(node.parentNode)) return;
+    applyTextRaw(node, lang);
+  }
+
+  function applyAttr(el, name, lang) {
+    var store = attrMap.get(el);
+    var rec = store && store[name];
+    if (!el.hasAttribute(name)) {
+      if (rec) delete store[name];
+      return;
+    }
+    var cur = el.getAttribute(name);
+    if (lang === 'en') {
+      if (rec && cur === rec.en) return;
+      if (rec && cur === rec.ko) {
+        if (rec.en !== rec.ko) el.setAttribute(name, rec.en);
+        return;
+      }
+      var en = tr(cur);
+      if (en !== cur) {
+        if (!store) {
+          store = {};
+          attrMap.set(el, store);
+        }
+        store[name] = { ko: cur, en: en };
+        el.setAttribute(name, en);
+      } else if (rec) {
+        delete store[name];
+      }
+    } else {
+      if (!rec) return;
+      if (cur === rec.en) {
+        el.setAttribute(name, rec.ko);
+      } else if (cur !== rec.ko) {
+        delete store[name];
+      }
+    }
+  }
+
+  function applyAttrs(el, lang) {
+    for (var i = 0; i < ATTRS.length; i++) {
+      applyAttr(el, ATTRS[i], lang);
+    }
+  }
+
+  function applyTree(root, lang) {
+    if (!root || root.nodeType !== 1) return;
+    if (root.tagName === 'TEXTAREA' && !root.hasAttribute('data-noi18n') && !isSkippedEl(root.parentNode)) { applyAttrs(root, lang); return; }
+    if (isSkippedEl(root)) return;
+    var stack = [root];
+    while (stack.length) {
+      var el = stack.pop();
+      applyAttrs(el, lang);
+      for (var c = el.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) {
+          applyTextRaw(c, lang);
+        } else if (c.nodeType === 1 && !isSelfSkippedEl(c)) {
+          stack.push(c);
+        } else if (c.nodeType === 1 && c.tagName === 'TEXTAREA' && !c.hasAttribute('data-noi18n')) {
+          applyAttrs(c, lang);   // 안의 글은 그대로, placeholder·title만
+        }
+      }
+    }
+  }
+
+  function stopObserver() {
+    if (observer && observing) {
+      observer.disconnect();
+      observing = false;
+    }
+  }
+
+  function startObserver() {
+    if (observing || typeof MutationObserver !== 'function') return;
+    var root = document.documentElement;
+    if (!root) return;
+    if (!observer) {
+      observer = new MutationObserver(function (records) {
+        if (curLang !== 'en') return;
+        for (var i = 0; i < records.length; i++) {
+          var r = records[i];
+          if (r.type === 'characterData') {
+            applyTextNode(r.target, 'en');
+          } else if (r.type === 'attributes') {
+            if (r.target && r.target.nodeType === 1 && r.attributeName && !isSkippedEl(r.target.tagName === 'TEXTAREA' ? r.target.parentNode : r.target)) {
+              applyAttr(r.target, r.attributeName, 'en');
+            }
+          } else if (r.type === 'childList') {
+            for (var j = 0; j < r.addedNodes.length; j++) {
+              var n = r.addedNodes[j];
+              if (n.nodeType === 3) applyTextNode(n, 'en');
+              else if (n.nodeType === 1) applyTree(n, 'en');
+            }
+          }
+        }
+        observer.takeRecords();
+      });
+    }
+    observer.observe(root, {
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ATTRS,
+      subtree: true
+    });
+    observing = true;
+  }
+
+  function applyAll(lang) {
+    var root = document.documentElement;
+    if (!root) return;
+    stopObserver();
+    applyTree(root, lang);
+    if (curLang === 'en') startObserver();
+  }
+
+  function emit(lang) {
+    var list = listeners.slice();
+    for (var i = 0; i < list.length; i++) {
+      try { list[i](lang); } catch (e) {}
+    }
+  }
+
+  function setLang(next, forceNotify) {
+    var changed = (next !== curLang);
+    curLang = next;
+    if (document.documentElement) {
+      document.documentElement.lang = curLang;
+    }
+    if (changed) {
+      applyAll(curLang);
+    } else if (curLang === 'en') {
+      startObserver();
+    } else {
+      stopObserver();
+    }
+    if (changed || forceNotify) {
+      emit(curLang);
+    }
+  }
+
+  function get() {
+    return curLang;
+  }
+
+  function dirty() {
+    if (dirtyVal) return dirtyVal;
+    if (lsGet(KEY_DIRTY) === '1') {
+      var v = normLang(lsGet(KEY_LANG));
+      if (v) return v;
+    }
+    return '';
+  }
+
+  function pick(lang) {
+    var next = normLang(lang);
+    if (!next) return;
+    pickedThisSession = true;
+    dirtyVal = next;
+    lsSet(KEY_LANG, next);
+    lsSet(KEY_DIRTY, '1');
+    setLang(next, true);
+  }
+
+  function server(lang) {
+    if (pickedThisSession || dirty()) return;
+    var next = normLang(lang);
+    if (!next) return;
+    lsSet(KEY_LANG, next);
+    if (next !== curLang) {
+      setLang(next, false);
+    }
+  }
+
+  function saved(lang) {
+    var v = normLang(lang);
+    if (!v) return;
+    if (dirty() === v) {
+      dirtyVal = '';
+      lsDel(KEY_DIRTY);
+    }
+  }
+
+  function on(fn) {
+    if (typeof fn !== 'function') return function () {};
+    if (listeners.indexOf(fn) < 0) listeners.push(fn);
+    return function () {
+      var idx = listeners.indexOf(fn);
+      if (idx >= 0) listeners.splice(idx, 1);
+    };
+  }
+
+  (function init() {
+    var stored = normLang(lsGet(KEY_LANG));
+    if (lsGet(KEY_DIRTY) === '1' && stored) {
+      dirtyVal = stored;
+    }
+    if (stored) {
+      curLang = stored;
+    } else {
+      var nav = '';
+      try { nav = String((navigator && navigator.language) || ''); } catch (e) {}
+      curLang = /^en/i.test(nav) ? 'en' : 'ko';
+    }
+    if (document.documentElement) {
+      document.documentElement.lang = curLang;
+    }
+    if (curLang === 'en') {
+      applyAll('en');
+    }
+    if (document.readyState === 'loading' && document.addEventListener) {
+      document.addEventListener('DOMContentLoaded', function () {
+        if (curLang === 'en') applyAll('en');
+      }, false);
+    }
+  })();
+
+  window.fsLang = {
+    get: get,
+    pick: pick,
+    server: server,
+    dirty: dirty,
+    saved: saved,
+    on: on,
+    tr: tr
+  };
+})();
+</script>
+
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <script>
@@ -712,6 +1928,7 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
         localStorage.removeItem(ck);
         return null;
       }
+      delete entry.data.lang; // 옛 언어 설정으로 깜빡이지 않게 (한/영은 새 응답 것만 씀)
       return entry.data;
     } catch (_) {
       return null;
@@ -893,6 +2110,7 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
     </div>
     <button type="button" class="chip" id="statChip" title="통합 현황 보기"></button>
     <button type="button" class="top-qbtn hidden" id="quickQuoteBtn" title="빠른 견적" aria-label="빠른 견적"><span class="top-ic" aria-hidden="true">+</span><span class="top-txt">빠른 견적</span></button>
+    <button type="button" class="top-tbtn lang-btn" data-lang-btn title="English로 보기" aria-label="English로 보기"></button>
     <button type="button" class="top-tbtn" id="themeBtn" title="라이트/다크 전환" aria-label="라이트/다크 전환"><span class="top-ic" aria-hidden="true">◐</span><span class="top-txt" id="themeBtnTxt">다크</span></button>
     <button type="button" class="me" id="meBtn" title="내 정보"></button>
   </header>
@@ -1014,7 +2232,8 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
         <input id="findQ" type="search" placeholder="컨테이너 · 바이어 · 부킹번호 (2자 이상)" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search">
       </div>
-      <button type="button" class="find-close" data-close="findView" aria-label="닫기">✕</button>
+      <button type="button" class="find-close lang-btn" data-lang-btn title="English로 보기" aria-label="English로 보기"></button>
+        <button type="button" class="find-close" data-close="findView" aria-label="닫기">✕</button>
     </div>
 
     <div class="find-scroll">
@@ -1116,6 +2335,7 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
       <div class="ms-acts">
         <button type="button" class="ms-btn info-primary hidden" id="msNewBtn">+ 말소 요청 등록</button>
         <button type="button" class="ms-btn" id="msReloadBtn">시트 다시 읽기</button>
+        <button type="button" class="find-close lang-btn" data-lang-btn title="English로 보기" aria-label="English로 보기"></button>
         <button type="button" class="find-close" data-close="msModal" aria-label="닫기">✕</button>
       </div>
     </div>
@@ -1160,6 +2380,7 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
         <b>정보 조회</b>
       </div>
       <div class="ms-acts">
+        <button type="button" class="find-close lang-btn" data-lang-btn title="English로 보기" aria-label="English로 보기"></button>
         <button type="button" class="find-close" data-close="infoModal" aria-label="닫기">✕</button>
       </div>
     </div>
@@ -1259,6 +2480,7 @@ h1{font-size:21px;margin:0;letter-spacing:-.4px}
         <span class="ms-at" id="quoteAt"></span>
       </div>
       <div class="ms-acts">
+        <button type="button" class="find-close lang-btn" data-lang-btn title="English로 보기" aria-label="English로 보기"></button>
         <button type="button" class="find-close" data-close="quoteModal" aria-label="닫기">✕</button>
       </div>
     </div>
@@ -2228,6 +3450,7 @@ function quoteConfirmText_(data, opt) {
     done: '완료',
     cancel: '취소'
   };
+  const FIND_QUICK_LABEL = { today: '오늘 작업', tomorrow: '내일 작업', recent: '최근 본', out7: '지난 7일 출고', sail: '선적·운항 중' };
   const FIND_PERIOD_LABEL = {
     today: '오늘',
     week: '이번 주',
@@ -2559,7 +3782,7 @@ function quoteConfirmText_(data, opt) {
     }
     $('statChip').innerHTML =
       '<span class="t2">통합</span><b>' + esc_(st.here) + '/' + esc_(st.total) + '</b>' +
-      '<span class="mini">' + miniHtml + '</span>' + esc_(st.pct) + '%';
+      '<span class="mini">' + miniHtml + '</span><span class="pct">' + esc_(st.pct) + '%</span>';
 
     const initial = String(res.me.name || '?').trim().slice(0, 1);
     $('meBtn').textContent = initial;
@@ -2863,9 +4086,9 @@ function quoteConfirmText_(data, opt) {
           '<div class="recent-item' + (suggestIsDone_(s) ? ' sg-done' : '') + '">' +
             '<em>' + esc_(s.state || '접수') + '</em>' +
             '<div class="recent-body">' +
-              '<div>' + esc_(s.text) + '</div>' +
+              '<div data-noi18n>' + esc_(s.text) + '</div>' +
               '<div class="recent-meta">' + esc_(s.kind) + ' · ' + esc_(s.name) + (s.at ? ' · ' + esc_(s.at) : '') + '</div>' +
-              (s.state === '반려' && s.memo ? '<div class="sg-memo">이유: ' + esc_(s.memo) + '</div>' : '') +
+              (s.state === '반려' && s.memo ? '<div class="sg-memo">이유: <span data-noi18n>' + esc_(s.memo) + '</span></div>' : '') +
               suggestActsHtml_(s, i) +
             '</div>' +
           '</div>';
@@ -3129,6 +4352,7 @@ function quoteConfirmText_(data, opt) {
     $('ctBody').innerHTML =
       '<div class="dh">' +
         '<div><div class="cnn">' + esc_(fmtCn_(norm)) + '</div><div class="cns">' + esc_(hint || '불러오는 중…') + '</div></div>' +
+        '<button type="button" class="lang-btn" style="margin-left:auto" data-lang-btn title="English로 보기" aria-label="English로 보기"></button>' +
         '<button type="button" data-close-drawer="1">✕</button>' +
       '</div>' +
       '<div class="steps"><span class="sk" style="width:100%;height:34px;margin:0 6px;border-radius:8px"></span></div>' +
@@ -3323,6 +4547,7 @@ function quoteConfirmText_(data, opt) {
     $('ctBody').innerHTML =
       '<div class="dh">' +
         '<div><div class="cnn">' + esc_(fmtCn_(d.cn)) + '</div><div class="cns">' + esc_(sub) + '</div></div>' +
+        '<button type="button" class="lang-btn" style="margin-left:auto" data-lang-btn title="English로 보기" aria-label="English로 보기"></button>' +
         '<button type="button" data-close-drawer="1">✕</button>' +
       '</div>' +
       '<div class="steps">' + stepsHtml + '</div>' +
@@ -3825,7 +5050,7 @@ function quoteConfirmText_(data, opt) {
       if (onlyQuery) {
         html += '<div class="empty find-empty"><div>‘' + esc_(qClean) + '’로 찾은 건이 없습니다</div></div>';
       } else {
-        const quickName = FIND_STATE.quick ? ((document.querySelector('[data-fquick="' + FIND_STATE.quick + '"]') || {}).textContent || '') : '';
+        const quickName = FIND_STATE.quick ? (FIND_QUICK_LABEL[FIND_STATE.quick] || '') : '';
         const condSummary = (quickName ? [quickName] : []).concat(qClean.length >= 2 ? ['‘' + qClean + '’'] : []).concat(chips.map(function (c) { return c.label; })).join(' · ');
         html +=
           '<div class="empty find-empty">' +
@@ -7641,6 +8866,37 @@ function quoteConfirmText_(data, opt) {
     openQuote_();
   });
 
+  let LANG_SAVING = false;
+
+  /** 아직 저장 못 한 언어 선택을 서버에 저장. 한 번에 하나만 보내고, 그사이 또 바꿨으면 끝난 뒤 마지막 것을 보냄 */
+  function flushLang_() {
+    if (LANG_SAVING || !KEY || !window.fsLang) return;
+    const val = window.fsLang.dirty();
+    if (!val) return;
+    LANG_SAVING = true;
+    const end = function (ok) {
+      LANG_SAVING = false;
+      if (ok) window.fsLang.saved(val);
+      if (window.fsLang.dirty() !== val) flushLang_();   // 실패한 같은 값은 다음에 열 때 다시 보냄
+    };
+    try {
+      google.script.run
+        .withSuccessHandler(function (res) { end(!!(res && res.ok)); })
+        .withFailureHandler(function () { end(false); })
+        .langSet(KEY, val);
+    } catch (e) {
+      end(false);
+    }
+  }
+
+  document.addEventListener('click', function (ev) {   // 위쪽·각 창 머리의 한/영 버튼
+    const btn = ev.target.closest && ev.target.closest('[data-lang-btn]');
+    if (!btn || !window.fsLang) return;
+    const next = window.fsLang.get() === 'en' ? 'ko' : 'en';
+    window.fsLang.pick(next);
+    flushLang_();
+  });
+
   $('themeBtn').addEventListener('click', function () {
     const next = isDarkNow_() ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
@@ -8638,11 +9894,18 @@ function quoteConfirmText_(data, opt) {
 
   /* ======================== 시작 ======================== */
 
+  function onHomeLang_(res) {
+    if (!window.fsLang || !res || res.denied || !res.me) return;
+    if (!('lang' in res)) return;   // app2가 기기에 저장해 둔 옛 응답에는 lang이 없음 (앱2만들기.js)
+    window.fsLang.server(res.lang || '');
+    flushLang_();
+  }
+
   function loadHomeOnce_() {
     if (HOME_STARTED || HOME) return;
     HOME_STARTED = true;
     google.script.run
-      .withSuccessHandler(renderHome_)
+      .withSuccessHandler(function (res) { onHomeLang_(res); renderHome_(res); })
       .withFailureHandler(function (err) {
         const msg = (err && err.message) ? err.message : String(err || '알 수 없는 오류');
         showGate_('불러오기 오류: ' + msg, true);
@@ -8674,6 +9937,7 @@ function quoteConfirmText_(data, opt) {
           notify_('새로고침 실패: 데이터를 불러오지 못했습니다.');
           return;
         }
+        onHomeLang_(res);
         renderHome_(res);
         notify_('최신 데이터로 바꿨어요');
       })
